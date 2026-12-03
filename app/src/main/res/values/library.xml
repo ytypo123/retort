@@ -32,9 +32,14 @@
     <string name="lib_type_tag">Tag</string>
     <string name="lib_add_tag">Add tag</string>
     <string name="lib_remove_tag">Remove %1$s</string>
-    <string name="lib_summary">%1$d items</string>
-    <string name="lib_summary_one">1 item</string>
-    <string name="lib_selected">%1$d selected</string>
+    <plurals name="lib_summary">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="lib_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
     <string name="lib_batch_tag">Add tags</string>
     <string name="lib_review">Mark reviewed</string>
     <string name="lib_reviewed">Marked as reviewed</string>

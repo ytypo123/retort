@@ -57,6 +57,31 @@ class Library internal constructor(
         query: String = "", include: Set<String> = emptySet(), exclude: Set<String> = emptySet(),
         inboxOnly: Boolean = false, sort: Sort = Sort.ADDED, domain: TagDomain = TagDomain.BOTH
     ): List<Item> = synchronized(lock) {
+        readItems(selection(query, include, exclude, inboxOnly, sort, domain))
+    }
+
+    fun searchPage(
+        query: String = "", include: Set<String> = emptySet(), exclude: Set<String> = emptySet(),
+        inboxOnly: Boolean = false, sort: Sort = Sort.ADDED, domain: TagDomain = TagDomain.BOTH,
+        limit: Int = 60, offset: Int = 0
+    ): LibraryPage = synchronized(lock) {
+        require(limit > 0 && offset >= 0)
+        val filter = selection(query, include, exclude, inboxOnly, sort, domain)
+        val items = readItems(filter, limit, offset)
+        val total = if (items.size < limit && (offset == 0 || items.isNotEmpty())) {
+            offset + items.size
+        } else {
+            val sql = "SELECT count(*) FROM items i ${filter.where}"
+            dao.countItems(SimpleSQLiteQuery(sql, filter.args.toTypedArray()))
+        }
+        LibraryPage(items, total)
+    }
+
+    private data class Selection(val where: String, val args: List<Any>, val order: String)
+
+    private fun selection(
+        query: String, include: Set<String>, exclude: Set<String>, inboxOnly: Boolean, sort: Sort, domain: TagDomain
+    ): Selection {
         val predicates = mutableListOf<String>()
         val args = mutableListOf<Any>()
         val tagTable = domain.table()
@@ -90,11 +115,12 @@ class Library internal constructor(
             Sort.LAST_SHARED -> "lastShared DESC, i.dateAdded DESC, i.id DESC"
             Sort.SHARE_COUNT -> "shareCount DESC, lastShared DESC, i.dateAdded DESC, i.id DESC"
         }
-        readItems(predicates, args, order)
+        val where = if (predicates.isEmpty()) "" else predicates.joinToString(" AND ", " WHERE ")
+        return Selection(where, args, order)
     }
 
     fun get(id: Long): Item? = synchronized(lock) {
-        readItems(listOf("i.id = ?"), listOf(id), "i.id").firstOrNull()
+        readItems(Selection("WHERE i.id = ?", listOf(id), "i.id")).firstOrNull()
     }
 
     fun tags(domain: TagDomain = TagDomain.MANUAL): List<String> = synchronized(lock) {
@@ -223,12 +249,13 @@ class Library internal constructor(
         LibraryBackup.restore(database.openHelper.writableDatabase, blobDirectory, input)
     }
 
-    private fun readItems(where: List<String>, args: List<Any>, order: String): List<Item> {
-        val clause = if (where.isEmpty()) "" else where.joinToString(" AND ", " WHERE ")
+    private fun readItems(filter: Selection, limit: Int? = null, offset: Int = 0): List<Item> {
+        val paging = if (limit == null) "" else " LIMIT ? OFFSET ?"
+        val args = if (limit == null) filter.args else filter.args + listOf(limit, offset)
         val sql = """SELECT i.*, (SELECT count(*) FROM share_events e WHERE e.itemId = i.id) AS shareCount,
             (SELECT max(sharedAt) FROM share_events e WHERE e.itemId = i.id) AS lastShared,
             (SELECT count(*) FROM items child WHERE child.parentId = i.id) AS remixCount
-            FROM items i $clause ORDER BY $order"""
+            FROM items i ${filter.where} ORDER BY ${filter.order}$paging"""
         val rows = dao.search(SimpleSQLiteQuery(sql, args.toTypedArray()))
         val facts = rows.map { it.row.id }.chunked(500).flatMap(dao::facts).groupBy({ it.itemId }, { it.name })
         return rows.map { result ->

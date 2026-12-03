@@ -132,9 +132,22 @@ class ContentStoreTest {
             db.execSQL("""INSERT INTO share_events(token,itemId,sharedAt)
                 SELECT 'event-' || id,id,id FROM items WHERE id % 6 = 0""")
         }
+        val pageStart = SystemClock.elapsedRealtime()
+        val first = library.searchPage(sort = Sort.SHARE_COUNT, limit = 60)
+        val pageMs = SystemClock.elapsedRealtime() - pageStart
+        val second = library.searchPage(sort = Sort.SHARE_COUNT, limit = 60, offset = 60)
+        assertEquals(1500, first.total)
+        assertEquals(first.total, second.total)
+        assertEquals(60, first.items.size)
+        assertEquals(60, second.items.size)
+        val beyond = library.searchPage(sort = Sort.SHARE_COUNT, limit = 60, offset = 1501)
+        assertTrue(beyond.items.isEmpty())
+        assertEquals(1500, beyond.total)
+
         val allStart = SystemClock.elapsedRealtime()
         val all = library.search(sort = Sort.SHARE_COUNT)
         val allMs = SystemClock.elapsedRealtime() - allStart
+        assertEquals(all.take(120).map { it.id }, (first.items + second.items).map { it.id })
         assertEquals(1500, all.size)
         assertEquals(1500L, all.first().id)
         assertEquals(250, all.count { it.shareCount == 1 })
@@ -144,12 +157,16 @@ class ContentStoreTest {
         val matches = library.search("thoughtful caption", include = setOf("reaction:quiet", "source:example.org"),
             exclude = setOf("kind:original"), sort = Sort.LAST_SHARED)
         val filterMs = SystemClock.elapsedRealtime() - filterStart
+        val tail = library.searchPage("thoughtful caption", include = setOf("reaction:quiet", "source:example.org"),
+            exclude = setOf("kind:original"), sort = Sort.LAST_SHARED, offset = 495)
+        assertEquals(500, tail.total)
+        assertEquals(matches.takeLast(5).map { it.id }, tail.items.map { it.id })
         assertEquals(500, matches.size)
         assertEquals(1500L, matches.first().id)
         assertEquals(6L, matches[249].id)
         assertTrue(library.search(include = setOf("source:example.org"), domain = TagDomain.MANUAL).isEmpty())
         assertTrue(library.search(include = setOf("reaction:quiet"), domain = TagDomain.AUTOMATIC).isEmpty())
-        Log.i("DrawerPerformance", "1500-item library: load and share sort ${allMs}ms, compound search ${filterMs}ms")
+        Log.i("DrawerPerformance", "1500-item library: first 60 and count ${pageMs}ms, load and share sort ${allMs}ms, compound search ${filterMs}ms")
     }
 
     private fun image(name: String, color: Int): File {

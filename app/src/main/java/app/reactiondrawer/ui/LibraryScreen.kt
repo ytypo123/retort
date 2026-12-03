@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -42,7 +43,6 @@ import app.reactiondrawer.data.Sort
 import app.reactiondrawer.data.TagDomain
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -73,10 +73,15 @@ fun LibraryScreen(
     val grid = rememberLazyGridState()
     val detailId = history.lastOrNull()
 
-    var items by remember { mutableStateOf<List<Item>>(emptyList()) }
+    var retry by remember { mutableIntStateOf(0) }
+    val browseQuery = remember(query, include, exclude, inbox, sort, domain) {
+        BrowseQuery(query, include.toSet(), exclude.toSet(), inbox, sort, domain)
+    }
+    val results by rememberBrowseResults(store, browseQuery, revision, refreshKey, grid, detailId == null, retry)
+    val items = results.items
     var detail by remember(detailId) { mutableStateOf<Item?>(null) }
-    var isLoading by remember(detailId) { mutableStateOf(true) }
-    var failure by remember(detailId) { mutableStateOf(false) }
+    var detailLoading by remember(detailId) { mutableStateOf(true) }
+    var detailFailed by remember(detailId) { mutableStateOf(false) }
     var manualTags by remember { mutableStateOf(listOf<String>()) }
     var autoTags by remember { mutableStateOf(listOf<String>()) }
 
@@ -110,30 +115,22 @@ fun LibraryScreen(
             history = history.map { if (it == redirect.first) redirect.second else it }.distinct()
         }
     }
-    LaunchedEffect(store, refreshKey, revision) {
+    if (filters || batch || detailId != null) LaunchedEffect(store, refreshKey, revision) {
         try {
             val (a, b) = withContext(Dispatchers.IO) { store.tags() to store.tags(TagDomain.AUTOMATIC) }
             manualTags = a; autoTags = b
         } catch (error: CancellationException) { throw error }
         catch (_: Exception) { manualTags = emptyList(); autoTags = emptyList() }
     }
-    LaunchedEffect(store, refreshKey, revision, detailId, query, inbox, sort, domain, include, exclude) {
-        failure = false
-        try {
-            if (detailId == null) {
-                if (query.isNotEmpty()) delay(120)
-                val result = withContext(Dispatchers.IO) { store.search(query, include.toSet(), exclude.toSet(), inbox, sort, domain) }
-                items = result
-                if (selecting) {
-                    val visible = result.mapTo(hashSetOf()) { it.id }
-                    selectedIds = selectedIds.filter(visible::contains)
-                }
-            } else {
+    LaunchedEffect(store, refreshKey, revision, detailId) {
+        if (detailId != null) {
+            detailFailed = false
+            try {
                 detail = withContext(Dispatchers.IO) { store.get(detailId) }
-            }
-            isLoading = false
-        } catch (error: CancellationException) { throw error }
-        catch (_: Exception) { failure = true; isLoading = false }
+            } catch (error: CancellationException) { throw error }
+            catch (_: Exception) { detailFailed = true }
+            finally { detailLoading = false }
+        }
     }
     BackHandler(enabled = detailId != null || selecting) {
         if (detailId != null) history = history.dropLast(1) else endSelection()
@@ -176,16 +173,16 @@ fun LibraryScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (isLoading && detailId != null) {
+            if (detailLoading && detailId != null) {
                 IconButton(onClick = { history = history.dropLast(1) }) { Mark(Glyph.Back, stringResource(R.string.lib_back)) }
                 LoadingPanel()
             } else if (detailId != null) {
                 val current = detail
-                if (current == null || failure) {
+                if (current == null || detailFailed) {
                     IconButton(onClick = { history = history.dropLast(1) }) { Mark(Glyph.Back, stringResource(R.string.lib_back)) }
-                    EmptyPanel(Glyph.Drawer, stringResource(if (failure) R.string.lib_read_error else R.string.lib_missing),
-                        null, stringResource(if (failure) R.string.lib_retry else R.string.lib_back_to_library)) {
-                        if (failure) revision++ else history = emptyList()
+                    EmptyPanel(Glyph.Drawer, stringResource(if (detailFailed) R.string.lib_read_error else R.string.lib_missing),
+                        null, stringResource(if (detailFailed) R.string.lib_retry else R.string.lib_back_to_library)) {
+                        if (detailFailed) revision++ else history = emptyList()
                     }
                 } else key(current.id) {
                     LibraryDetail(current, manualTags, mutating,
@@ -206,12 +203,12 @@ fun LibraryScreen(
                 if (selecting) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = ::endSelection) { Mark(Glyph.Close, stringResource(R.string.lib_cancel)) }
-                        Text(stringResource(R.string.lib_selected, selectedIds.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text(pluralStringResource(R.plurals.lib_selected, selectedIds.size, selectedIds.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         IconButton(onClick = { batch = true }, enabled = selectedIds.isNotEmpty() && !mutating) { Mark(Glyph.Tag, stringResource(R.string.lib_batch_tag)) }
                         IconButton(onClick = {
                             val ids = selectedIds.toSet()
                             mutate(R.string.lib_reviewed, true) { store.review(ids) }
-                        }, enabled = items.any { it.id in selectedIds && it.inbox } && !mutating) { Mark(Glyph.Check, stringResource(R.string.lib_review)) }
+                        }, enabled = selectedIds.isNotEmpty() && !mutating) { Mark(Glyph.Check, stringResource(R.string.lib_review)) }
                     }
                 } else {
                     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 13.dp, end = 4.dp),
@@ -230,11 +227,11 @@ fun LibraryScreen(
                     }
                     SearchBarRow(query, focus, hasOptions, onQuery = { query = it; scope.launch { grid.scrollToItem(0) } }, onFilters = { filters = true })
                 }
-                if (isLoading) LoadingPanel()
-                else if (failure) EmptyPanel(Glyph.Drawer, stringResource(R.string.lib_read_error), null, stringResource(R.string.lib_retry)) { revision++ }
+                if (results.loading && items.isEmpty()) LoadingPanel()
+                else if (results.failed && items.isEmpty()) EmptyPanel(Glyph.Drawer, stringResource(R.string.lib_read_error), null, stringResource(R.string.lib_retry)) { retry++ }
                 else {
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (items.size == 1) stringResource(R.string.lib_summary_one) else stringResource(R.string.lib_summary, items.size),
+                        Text(pluralStringResource(R.plurals.lib_summary, results.total, results.total),
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val filterAction = stringResource(R.string.lib_filters)
@@ -273,6 +270,12 @@ fun LibraryScreen(
                                 LibraryTile(row, selecting, row.id in selectedIds,
                                     onClick = { focus.clearFocus(); if (selecting) toggle(row.id) else history = listOf(row.id) },
                                     onHold = { focus.clearFocus(); selecting = true; toggle(row.id) })
+                            }
+                            if (results.failed || results.loading) item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(Modifier.fillMaxWidth().padding(6.dp), contentAlignment = Alignment.Center) {
+                                    if (results.failed) TextButton(onClick = { retry++ }) { Text(stringResource(R.string.lib_retry)) }
+                                    else CircularProgressIndicator(Modifier.size(22.dp))
+                                }
                             }
                         }
                     }

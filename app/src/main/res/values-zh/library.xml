@@ -32,9 +32,12 @@
     <string name="lib_type_tag">标签</string>
     <string name="lib_add_tag">添加标签</string>
     <string name="lib_remove_tag">移除 %1$s</string>
-    <string name="lib_summary">%1$d 项</string>
-    <string name="lib_summary_one">1 项</string>
-    <string name="lib_selected">已选 %1$d 项</string>
+    <plurals name="lib_summary">
+        <item quantity="other">%1$d 项</item>
+    </plurals>
+    <plurals name="lib_selected">
+        <item quantity="other">已选 %1$d 项</item>
+    </plurals>
     <string name="lib_batch_tag">添加标签</string>
     <string name="lib_review">标为已整理</string>
     <string name="lib_reviewed">已标为已整理</string>

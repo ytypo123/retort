@@ -39,6 +39,8 @@ data class Item(
     val remixCount: Int
 )
 
+data class LibraryPage(val items: List<Item>, val total: Int)
+
 enum class ImportDisposition { ADDED, MATCHED, ATTACHED }
 data class ImportDecision(val id: Long, val disposition: ImportDisposition)
 
@@ -90,9 +92,7 @@ internal data class ShareEvent(@PrimaryKey val token: String, val itemId: Long, 
 
 // The view derives searchable file facts from the same metadata used to display an item.
 // Split the authority from scheme, path, query, and fragment; never fetch the source URL.
-@DatabaseView(
-    viewName = "automatic_tags",
-    value = """SELECT id AS itemId, 'kind:' || CASE
+internal const val FILE_FACTS_SQL = """SELECT id AS itemId, 'kind:' || CASE
       WHEN parentId IS NOT NULL THEN 'remix'
       WHEN hash IS NOT NULL THEN 'original'
       WHEN EXISTS (SELECT 1 FROM sources s WHERE s.itemId = items.id AND s.url != '') THEN 'link'
@@ -105,7 +105,8 @@ internal data class ShareEvent(@PrimaryKey val token: String, val itemId: Long, 
       FROM (SELECT itemId, replace(replace(substr(url, instr(url, '://') + 3), '?','/'),'#','/') AS rest
         FROM sources WHERE lower(url) LIKE 'https://%' OR lower(url) LIKE 'http://%')
       WHERE rest != '' AND rest NOT LIKE '/%'"""
-)
+
+@DatabaseView(viewName = "automatic_tags", value = FILE_FACTS_SQL)
 internal data class FileFact(val itemId: Long, val name: String)
 
 internal data class ItemResult(
@@ -144,7 +145,14 @@ internal interface CatalogDao {
     @Query("SELECT COUNT(*) FROM items WHERE hash = :hash") fun references(hash: String): Int
     @Transaction @RawQuery fun search(query: SupportSQLiteQuery): List<ItemResult>
     @RawQuery fun tagNames(query: SupportSQLiteQuery): List<String>
-    @Query("SELECT * FROM automatic_tags WHERE itemId IN (:ids)") fun facts(ids: List<Long>): List<FileFact>
+    @RawQuery fun countItems(query: SupportSQLiteQuery): Int
+
+    // Restrict both inputs before computing the union. Older Android SQLite versions can
+    // materialize the entire automatic_tags view even for a one-item detail screen.
+    @Query("""WITH selected(id) AS (SELECT id FROM main.items WHERE id IN (:ids)),
+        items AS (SELECT * FROM main.items WHERE id IN (SELECT id FROM selected)),
+        sources AS (SELECT * FROM main.sources WHERE itemId IN (SELECT id FROM selected)) """ + FILE_FACTS_SQL)
+    fun facts(ids: List<Long>): List<FileFact>
 }
 
 @Database(entities = [ItemRow::class, SourceRow::class, TagRow::class, ShareEvent::class],
