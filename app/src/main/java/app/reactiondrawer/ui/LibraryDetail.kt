@@ -70,6 +70,8 @@ private fun ReadOnlyTags(label: String, tags: List<String>, automatic: Boolean, 
 internal fun LibraryDetail(
     item: Item, suggestions: List<String>, busy: Boolean, onBack: () -> Unit, onShare: () -> Unit,
     onEdit: () -> Unit, onAttach: () -> Unit, onReview: () -> Unit, onParent: (Long) -> Unit,
+    onCollection: () -> Unit, onRemoveMembership: (() -> Unit)?,
+    onSuggestions: (() -> Unit)?, onSimilar: (() -> Unit)?,
     onRemove: () -> Unit, onTag: (String, Boolean) -> Unit, onSave: (String, String, Set<String>) -> Unit
 ) {
     var editing by rememberSaveable(item.id) { mutableStateOf(false) }
@@ -118,6 +120,26 @@ internal fun LibraryDetail(
                 } else Button(onClick = onAttach, shape = MaterialTheme.shapes.small) { Mark(Glyph.Add, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Text(stringResource(R.string.lib_attach)) }
                 if (item.inbox) OutlinedButton(onClick = onReview, enabled = !busy, shape = MaterialTheme.shapes.small) {
                     Mark(Glyph.Check, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Text(stringResource(R.string.lib_review))
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onCollection, enabled = !busy, shape = MaterialTheme.shapes.small) {
+                    Mark(Glyph.Folder, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.org_add_collection))
+                }
+                onRemoveMembership?.let { action ->
+                    TextButton(onClick = action, enabled = !busy) { Text(stringResource(R.string.org_remove_members)) }
+                }
+                onSuggestions?.let { action ->
+                    OutlinedButton(onClick = action, enabled = !busy, shape = MaterialTheme.shapes.small) {
+                        Text(stringResource(R.string.org_suggestions))
+                    }
+                }
+                onSimilar?.let { action ->
+                    OutlinedButton(onClick = action, enabled = !busy, shape = MaterialTheme.shapes.small) {
+                        Text(stringResource(R.string.org_similar))
+                    }
                 }
             }
             item.parentId?.let { id -> TextButton(onClick = { onParent(id) }) { Text(stringResource(R.string.lib_view_original)) } }

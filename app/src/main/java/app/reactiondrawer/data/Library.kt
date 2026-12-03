@@ -31,6 +31,7 @@ class Library internal constructor(
         private var shared: DrawerDatabase? = null
         private fun sharedDatabase(context: Context): DrawerDatabase = synchronized(lock) {
             shared ?: Room.databaseBuilder(context, DrawerDatabase::class.java, "drawer.db")
+                .addMigrations(migrateDrawerTo2)
                 .addCallback(object : androidx.room.RoomDatabase.Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         val blobs = File(context.filesDir, "media")
@@ -63,10 +64,10 @@ class Library internal constructor(
     fun searchPage(
         query: String = "", include: Set<String> = emptySet(), exclude: Set<String> = emptySet(),
         inboxOnly: Boolean = false, sort: Sort = Sort.ADDED, domain: TagDomain = TagDomain.BOTH,
-        limit: Int = 60, offset: Int = 0
+        limit: Int = 60, offset: Int = 0, imageText: Boolean = true, collectionId: Long? = null
     ): LibraryPage = synchronized(lock) {
         require(limit > 0 && offset >= 0)
-        val filter = selection(query, include, exclude, inboxOnly, sort, domain)
+        val filter = selection(query, include, exclude, inboxOnly, sort, domain, imageText, collectionId)
         val items = readItems(filter, limit, offset)
         val total = if (items.size < limit && (offset == 0 || items.isNotEmpty())) {
             offset + items.size
@@ -80,36 +81,41 @@ class Library internal constructor(
     private data class Selection(val where: String, val args: List<Any>, val order: String)
 
     private fun selection(
-        query: String, include: Set<String>, exclude: Set<String>, inboxOnly: Boolean, sort: Sort, domain: TagDomain
+        query: String, include: Set<String>, exclude: Set<String>, inboxOnly: Boolean, sort: Sort,
+        domain: TagDomain, imageText: Boolean = true, collectionId: Long? = null
     ): Selection {
         val predicates = mutableListOf<String>()
         val args = mutableListOf<Any>()
+        if (collectionId != null) {
+            val collection = dao.collection(collectionId)?.toCollection()
+            val saved = collection?.search
+            if (collection == null) {
+                predicates += "0"
+            } else if (saved == null) {
+                predicates += "i.id IN (SELECT itemId FROM collection_members WHERE collectionId = ?)"
+                args.add(collectionId)
+            } else {
+                val base = selection(saved.text, saved.include, saved.exclude, saved.inbox, saved.sort,
+                    saved.domain, saved.imageText)
+                if (base.where.isNotEmpty()) predicates += base.where.removePrefix(" WHERE ")
+                args.addAll(base.args)
+            }
+        }
         val tagTable = domain.table()
         if (inboxOnly) predicates += "i.inbox = 1"
-        for (term in query.trim().split(Regex("\\s+")).filter(String::isNotEmpty)) {
+        for (term in query.take(500).trim().split(Regex("\\s+")).filter(String::isNotEmpty).take(30)) {
+            val recognized = if (imageText) {
+                " OR i.hash IN (SELECT hash FROM image_index WHERE instr(lower(recognized), lower(?)) > 0)"
+            } else ""
             predicates += """(instr(lower(i.title), lower(?)) > 0 OR instr(lower(i.description), lower(?)) > 0
                 OR EXISTS (SELECT 1 FROM sources s WHERE s.itemId = i.id AND (
                   instr(lower(s.title), lower(?)) > 0 OR instr(lower(s.text), lower(?)) > 0 OR
                   instr(lower(s.url), lower(?)) > 0 OR instr(lower(s.app), lower(?)) > 0))
-                OR i.id IN (SELECT t.itemId FROM $tagTable t WHERE instr(lower(t.name), lower(?)) > 0))"""
-            repeat(7) { args.add(term) }
+                OR i.id IN (SELECT t.itemId FROM $tagTable t WHERE instr(lower(t.name), lower(?)) > 0)$recognized)"""
+            repeat(if (imageText) 8 else 7) { args.add(term) }
         }
-        // Compute matching IDs once. On Android 9 a correlated EXISTS over the compound file-facts
-        // view can rebuild its temporary tables for each item in the library.
-        val required = normalizeTags(include)
-        if (required.isNotEmpty()) {
-            val values = required.joinToString(",") { "?" }
-            predicates += """i.id IN (SELECT t.itemId FROM $tagTable t WHERE t.name IN ($values)
-                GROUP BY t.itemId HAVING count(DISTINCT t.name) = ?)"""
-            args.addAll(required)
-            args.add(required.size)
-        }
-        val blocked = normalizeTags(exclude)
-        if (blocked.isNotEmpty()) {
-            val values = blocked.joinToString(",") { "?" }
-            predicates += "i.id NOT IN (SELECT t.itemId FROM $tagTable t WHERE t.name IN ($values))"
-            args.addAll(blocked)
-        }
+        addTagFilters(include, true, tagTable, predicates, args)
+        addTagFilters(exclude, false, tagTable, predicates, args)
         val order = when (sort) {
             Sort.ADDED -> "i.dateAdded DESC, i.id DESC"
             Sort.LAST_SHARED -> "lastShared DESC, i.dateAdded DESC, i.id DESC"
@@ -117,6 +123,118 @@ class Library internal constructor(
         }
         val where = if (predicates.isEmpty()) "" else predicates.joinToString(" AND ", " WHERE ")
         return Selection(where, args, order)
+    }
+
+    private fun addTagFilters(tags: Set<String>, required: Boolean, table: String,
+        predicates: MutableList<String>, args: MutableList<Any>) {
+        val normalized = normalizeTags(tags).take(100)
+        val exact = normalized.filterNot { it.endsWith(":*") }
+        val namespaces = normalized.filter { it.endsWith(":*") }
+        val operator = if (required) "IN" else "NOT IN"
+        if (exact.isNotEmpty()) {
+            val values = exact.joinToString(",") { "?" }
+            val all = if (required) " GROUP BY itemId HAVING count(DISTINCT name) = ?" else ""
+            predicates += "i.id $operator (SELECT itemId FROM $table WHERE name IN ($values)$all)"
+            args.addAll(exact)
+            if (required) args.add(exact.size)
+        }
+        for (namespace in namespaces) {
+            predicates += "i.id $operator (SELECT itemId FROM $table WHERE instr(name, ?) = 1)"
+            args.add(namespace.dropLast(1))
+        }
+    }
+
+    fun collections(): List<DrawerCollection> = synchronized(lock) {
+        dao.collections().map(CollectionRow::toCollection)
+    }
+
+    fun createCollection(name: String, search: SavedSearch? = null, members: Set<Long> = emptySet()): Long = synchronized(lock) {
+        val title = name.trim()
+        require(title.isNotEmpty() && title.length <= 100)
+        require(search == null || members.isEmpty())
+        val encoded = search?.encode()?.also { SavedSearch.decode(it) }
+        database.runInTransaction<Long> {
+            val id = dao.insertCollection(CollectionRow(name = title, search = encoded))
+            dao.addMembers(members.map { CollectionMember(id, it) })
+            id
+        }
+    }
+
+    fun renameCollection(id: Long, name: String) = synchronized(lock) {
+        val title = name.trim()
+        require(title.isNotEmpty() && title.length <= 100)
+        dao.renameCollection(id, title)
+    }
+
+    fun deleteCollection(id: Long) = synchronized(lock) { dao.deleteCollection(id) }
+
+    fun changeMembers(id: Long, items: Set<Long>, add: Boolean) = synchronized(lock) {
+        require(dao.collection(id)?.let { it.search == null } == true)
+        database.runInTransaction {
+            if (add) dao.addMembers(items.map { CollectionMember(id, it) })
+            else items.chunked(500).forEach { dao.removeMembers(id, it) }
+        }
+    }
+
+    fun pendingImages(minDate: Long = 0) = synchronized(lock) { dao.pendingIndex(minDate, 16) }
+    fun indexProgress() = synchronized(lock) { IndexProgress(dao.indexedTotal(), dao.imageTotal()) }
+    fun imageFile(target: IndexTarget) = File(blobDirectory, target.hash)
+
+    internal fun saveImageIndex(result: IndexedImage) = synchronized(lock) {
+        if (dao.references(result.hash) > 0) dao.saveIndex(result)
+    }
+
+    fun suggestions(item: Item): OrganizerSuggestions? = synchronized(lock) {
+        if (dao.suggestionDismissed(item.id)) return@synchronized null
+        val recognized = item.file?.name?.let(dao::indexed)?.recognized.orEmpty()
+        val sourceText = item.sources.joinToString(" ") { "${it.title} ${it.text}" }
+        val words = " " + (recognized + " " + sourceText).lowercase(Locale.ROOT)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim() + " "
+        val tags = tags().asSequence().filterNot { it in item.tags }.filter {
+            val value = it.substringAfter(':').replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+            value.length >= 3 && " $value " in words
+        }.take(6).toList()
+        val description = if (item.description.isBlank()) {
+            recognized.ifBlank { item.sources.firstNotNullOfOrNull { it.text.takeIf(String::isNotBlank) }.orEmpty() }
+                .trim().take(1500).takeUnless(String::isBlank)
+        } else null
+        if (tags.isEmpty() && description == null) null else OrganizerSuggestions(recognized, tags, description)
+    }
+
+    fun dismissSuggestions(id: Long) = synchronized(lock) { dao.dismissSuggestion(DismissedSuggestion(id)) }
+
+    fun applySuggestions(id: Long, description: String?, tags: Set<String>) = synchronized(lock) {
+        database.runInTransaction {
+            val item = requireNotNull(dao.item(id))
+            if (description != null && item.description.isBlank()) dao.updateItem(item.copy(description = description))
+            insertTags(id, tags)
+            dao.dismissSuggestion(DismissedSuggestion(id))
+        }
+    }
+
+    fun similarItems(item: Item): List<Item> = synchronized(lock) {
+        val hash = item.file?.name ?: return@synchronized emptyList()
+        val current = dao.indexed(hash) ?: return@synchronized emptyList()
+        val fingerprint = current.fingerprint ?: return@synchronized emptyList()
+        fun caption(text: String) = text.lowercase(Locale.ROOT).replace(Regex("\\W+"), "")
+        val expected = caption(current.recognized)
+        dao.similarityCandidates(item.id, hash).mapNotNull { candidate ->
+            val distance = java.lang.Long.bitCount(fingerprint xor candidate.fingerprint)
+            if (distance <= 6 && kotlin.math.abs(current.aspect - candidate.aspect) < 0.08 &&
+                expected == caption(candidate.recognized)) candidate.itemId to distance else null
+        }.sortedBy { it.second }.take(12).mapNotNull { get(it.first) }
+    }
+
+    fun groupVariants(name: String, a: Long, b: Long) = synchronized(lock) {
+        database.runInTransaction {
+            createCollection(name, members = setOf(a, b))
+            dismissSimilarPair(a, b)
+        }
+    }
+
+    fun dismissSimilarPair(a: Long, b: Long) = synchronized(lock) {
+        require(a != b)
+        dao.dismissSimilarity(SimilarityDismissal(minOf(a, b), maxOf(a, b)))
     }
 
     fun get(id: Long): Item? = synchronized(lock) {
@@ -184,6 +302,7 @@ class Library internal constructor(
                     dateAdded = System.currentTimeMillis(), hash = hash, mime = mime))
             }
             rememberSource(id, incoming)
+            if (mime.startsWith("image/")) dao.queueIndex(IndexedImage(hash, "", null, -1.0))
             val disposition = when {
                 link != null -> ImportDisposition.ATTACHED
                 duplicate != null -> ImportDisposition.MATCHED
@@ -221,6 +340,7 @@ class Library internal constructor(
         val id = withBlob(rendered.inputStream(), mime) { hash, type ->
             val row = existing ?: ItemRow(title = title, dateAdded = System.currentTimeMillis(), parentId = parentId)
             val edited = row.copy(title = title, hash = hash, mime = type, recipe = recipe)
+            dao.queueIndex(IndexedImage(hash, "", null, -1.0))
             if (existing == null) {
                 val newId = dao.insertItem(edited)
                 insertTags(newId, dao.itemTags(parentId))
@@ -284,6 +404,7 @@ class Library internal constructor(
         dao.sources(link.id).forEach { rememberSource(original.id, it.source) }
         insertTags(original.id, dao.itemTags(link.id))
         dao.moveShares(link.id, original.id)
+        dao.moveMembers(link.id, original.id)
         val title = original.title.ifBlank { link.title }
         val alternateTitle = link.title.takeIf { value ->
             value.isNotBlank() && value != title && dao.sources(original.id).none { it.source.title == value || it.source.url == value }
@@ -309,7 +430,10 @@ class Library internal constructor(
     }
 
     private fun deleteIfUnreferenced(hash: String) {
-        if (dao.references(hash) == 0) File(blobDirectory, hash).delete()
+        if (dao.references(hash) == 0) {
+            dao.removeIndex(hash)
+            File(blobDirectory, hash).delete()
+        }
     }
 
     /** Publish the immutable blob before committing its reference. Failed commits undo new files. */

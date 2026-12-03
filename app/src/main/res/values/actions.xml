@@ -6,7 +6,7 @@
     <string name="create_backup">Save backup</string>
     <string name="restore_backup">Restore backup</string>
     <string name="restore_question">Replace this library?</string>
-    <string name="restore_explanation">Restoring this backup replaces all items, tags, versions, and share history on this device. Save a backup first to keep your current library.</string>
+    <string name="restore_explanation">Restoring this backup replaces all items, tags, versions, collections, and share history on this device. Save a backup first to keep your current library.</string>
     <string name="cancel_action">Cancel</string>
     <string name="importing">Importing into your drawer…</string>
     <string name="backing_up">Writing backup…</string>

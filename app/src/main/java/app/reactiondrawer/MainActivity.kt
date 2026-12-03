@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
         ContextCompat.registerReceiver(this, shareReceiver, IntentFilter("app.reactiondrawer.SHARE_RECORDED"),
             ContextCompat.RECEIVER_NOT_EXPORTED)
         if (savedInstanceState == null) receive(intent)
+        model.indexImages()
         setContent { DrawerTheme { App() } }
     }
 
@@ -122,11 +123,12 @@ class MainActivity : ComponentActivity() {
 
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
             if (page == "library") {
-                saved.SaveableStateProvider("library") {
+                saved.SaveableStateProvider("library-${model.restoreGeneration}") {
                     LibraryScreen(model.library, model.revision, onImport = { menu = "import" },
                         onBackup = { menu = "backup" }, onShare = { itemId = it; page = "share" },
                         onEdit = { itemId = it; page = "edit" }, onAttach = { launchPicker(false, it) },
-                        redirect = model.redirectedItem)
+                        redirect = model.redirectedItem, indexProgress = model.indexProgress,
+                        indexing = model.indexing, onIndex = { model.indexImages(includeExisting = true) })
                 }
             } else {
                 var item by remember(page, itemId) { mutableStateOf<Item?>(null) }
@@ -168,7 +170,7 @@ class MainActivity : ComponentActivity() {
                             val title = if (editingVersion) selected.title else getString(R.string.remix_title, selected.title)
                             model.library.saveRemix(base.id, title, recipe, rendered, mime,
                                 if (editingVersion) selected.id else null)
-                            withContext(Dispatchers.Main) { model.refresh() }
+                            withContext(Dispatchers.Main) { model.refresh(); model.indexImages() }
                         }, onBack = ::back)
                 } else if (page == "share" && selected.file != null) {
                     var preparing by remember(selected.id) { mutableStateOf(false) }
@@ -214,7 +216,7 @@ class MainActivity : ComponentActivity() {
                 confirmButton = { TextButton(onClick = {
                     restoreRequest = null
                     page = "library"
-                    saved.removeState("library")
+                    saved.removeState("library-${model.restoreGeneration}")
                     model.restore(uri)
                 }) { Text(stringResource(R.string.restore_backup)) } },
                 dismissButton = { TextButton(onClick = { restoreRequest = null }) { Text(stringResource(R.string.cancel_action)) } })

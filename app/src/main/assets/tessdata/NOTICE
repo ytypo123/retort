@@ -1,0 +1,13 @@
+Bundled Tesseract English model from tessdata_fast commit 87416418657359cb625c412a48b6e1d6d41c29bd.
+https://github.com/tesseract-ocr/tessdata_fast
+
+Tesseract4Android is copyright 2019 Adaptech s.r.o. and Robert Pösel,
+licensed under Apache License 2.0. It builds on tess-two and packages
+Tesseract, Leptonica, libjpeg and libpng.
+
+Source and upstream notices:
+https://github.com/adaptech-cz/Tesseract4Android/tree/4.9.0
+https://github.com/tesseract-ocr/tesseract
+https://github.com/DanBloomberg/leptonica
+https://www.ijg.org/
+https://github.com/pnggroup/libpng

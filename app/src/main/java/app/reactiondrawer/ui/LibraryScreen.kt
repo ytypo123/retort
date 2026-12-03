@@ -39,6 +39,10 @@ import androidx.compose.ui.unit.dp
 import app.reactiondrawer.R
 import app.reactiondrawer.data.Item
 import app.reactiondrawer.data.Library
+import app.reactiondrawer.data.DrawerCollection
+import app.reactiondrawer.data.IndexProgress
+import app.reactiondrawer.data.OrganizerSuggestions
+import app.reactiondrawer.data.SavedSearch
 import app.reactiondrawer.data.Sort
 import app.reactiondrawer.data.TagDomain
 import kotlinx.coroutines.CancellationException
@@ -50,12 +54,21 @@ import kotlinx.coroutines.withContext
 fun LibraryScreen(
     store: Library, refreshKey: Int, onImport: () -> Unit, onBackup: () -> Unit,
     onShare: (Long) -> Unit, onEdit: (Long) -> Unit, onAttach: (Long) -> Unit,
-    redirect: Pair<Long, Long>? = null
+    redirect: Pair<Long, Long>? = null, indexProgress: IndexProgress? = null,
+    indexing: Boolean = false, onIndex: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var inbox by rememberSaveable { mutableStateOf(false) }
+    var collectionTab by rememberSaveable { mutableStateOf(false) }
+    var collectionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var imageText by rememberSaveable { mutableStateOf(true) }
+    var collectionDialog by rememberSaveable { mutableStateOf<String?>(null) }
+    var memberTargets by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+    var indexDialog by rememberSaveable { mutableStateOf(false) }
+    var suggestionsOpen by rememberSaveable { mutableStateOf(false) }
+    var reviewingSimilar by rememberSaveable { mutableStateOf(false) }
     var sort by rememberSaveable { mutableStateOf(Sort.ADDED) }
     var domain by rememberSaveable { mutableStateOf(TagDomain.BOTH) }
     var include by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -74,12 +87,20 @@ fun LibraryScreen(
     val detailId = history.lastOrNull()
 
     var retry by remember { mutableIntStateOf(0) }
-    val browseQuery = remember(query, include, exclude, inbox, sort, domain) {
-        BrowseQuery(query, include.toSet(), exclude.toSet(), inbox, sort, domain)
+    var collections by remember { mutableStateOf<List<DrawerCollection>>(emptyList()) }
+    var collectionsFailed by remember { mutableStateOf(false) }
+    var collectionsReady by remember { mutableStateOf(false) }
+    val activeCollection = collections.firstOrNull { it.id == collectionId }
+    val listingCollections = collectionTab && collectionId == null
+    val browseQuery = remember(query, include, exclude, inbox, sort, domain, imageText, collectionId) {
+        BrowseQuery(query, include.toSet(), exclude.toSet(), inbox, sort, domain, imageText, collectionId)
     }
-    val results by rememberBrowseResults(store, browseQuery, revision, refreshKey, grid, detailId == null, retry)
+    val results by rememberBrowseResults(store, browseQuery, revision, refreshKey, grid,
+        detailId == null && !listingCollections, retry)
     val items = results.items
     var detail by remember(detailId) { mutableStateOf<Item?>(null) }
+    var suggested by remember(detailId) { mutableStateOf<OrganizerSuggestions?>(null) }
+    var similar by remember(detailId) { mutableStateOf<List<Item>>(emptyList()) }
     var detailLoading by remember(detailId) { mutableStateOf(true) }
     var detailFailed by remember(detailId) { mutableStateOf(false) }
     var manualTags by remember { mutableStateOf(listOf<String>()) }
@@ -90,8 +111,18 @@ fun LibraryScreen(
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
     fun resetSearch() {
-        query = ""; include = emptyList(); exclude = emptyList(); domain = TagDomain.BOTH; sort = Sort.ADDED
+        query = ""; include = emptyList(); exclude = emptyList(); domain = TagDomain.BOTH; sort = activeCollection?.search?.sort ?: Sort.ADDED; imageText = true
     }
+    fun openCollection(collection: DrawerCollection) {
+        endSelection()
+        resetSearch()
+        collectionId = collection.id
+        sort = collection.search?.sort ?: Sort.ADDED
+        focus.clearFocus()
+        scope.launch { grid.scrollToItem(0) }
+    }
+    fun chooseCollection(ids: List<Long>) { memberTargets = ids; collectionDialog = "pick" }
+
     fun mutate(success: Int, clearSelection: Boolean = false, after: () -> Unit = {}, operation: () -> Unit) {
         if (mutating) return
         mutating = true
@@ -110,6 +141,15 @@ fun LibraryScreen(
         }
     }
 
+    LaunchedEffect(store, refreshKey, revision) {
+        try {
+            collections = withContext(Dispatchers.IO) { store.collections() }
+            collectionsFailed = false
+            if (collectionId != null && collections.none { it.id == collectionId }) collectionId = null
+        } catch (error: CancellationException) { throw error }
+        catch (_: Exception) { collectionsFailed = true }
+        finally { collectionsReady = true }
+    }
     LaunchedEffect(redirect) {
         if (redirect != null && redirect.first in history) {
             history = history.map { if (it == redirect.first) redirect.second else it }.distinct()
@@ -126,18 +166,28 @@ fun LibraryScreen(
         if (detailId != null) {
             detailFailed = false
             try {
-                detail = withContext(Dispatchers.IO) { store.get(detailId) }
+                val (found, suggestions, matches) = withContext(Dispatchers.IO) {
+                    val row = store.get(detailId)
+                    Triple(row, row?.let(store::suggestions), row?.let(store::similarItems).orEmpty())
+                }
+                detail = found
+                suggested = suggestions
+                similar = matches
             } catch (error: CancellationException) { throw error }
             catch (_: Exception) { detailFailed = true }
             finally { detailLoading = false }
         }
     }
-    BackHandler(enabled = detailId != null || selecting) {
-        if (detailId != null) history = history.dropLast(1) else endSelection()
+    BackHandler(enabled = detailId != null || selecting || collectionId != null) {
+        when {
+            detailId != null -> history = history.dropLast(1)
+            selecting -> endSelection()
+            else -> { resetSearch(); collectionId = null }
+        }
     }
 
-    val filtered = query.isNotBlank() || include.isNotEmpty() || exclude.isNotEmpty() || domain != TagDomain.BOTH
-    val hasOptions = sort != Sort.ADDED || include.isNotEmpty() || exclude.isNotEmpty() || domain != TagDomain.BOTH
+    val filtered = query.isNotBlank() || include.isNotEmpty() || exclude.isNotEmpty() || domain != TagDomain.BOTH || !imageText
+    val hasOptions = sort != Sort.ADDED || include.isNotEmpty() || exclude.isNotEmpty() || domain != TagDomain.BOTH || !imageText
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snack) },
@@ -146,20 +196,24 @@ fun LibraryScreen(
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row {
-                        for ((isInbox, icon, label) in listOf(
-                            Triple(false, Glyph.Drawer, R.string.lib_library), Triple(true, Glyph.Inbox, R.string.lib_inbox)
+                        for ((tab, icon, label) in listOf(
+                            Triple(0, Glyph.Drawer, R.string.lib_library), Triple(1, Glyph.Inbox, R.string.lib_inbox),
+                            Triple(2, Glyph.Folder, R.string.org_collections)
                         )) {
-                            val active = inbox == isInbox
+                            val active = tab == if (collectionTab) 2 else if (inbox) 1 else 0
                             Box(Modifier.weight(1f).height(52.dp).selectable(
                                 selected = active, role = Role.Tab, onClick = {
-                                    inbox = isInbox
+                                    if (collectionTab != (tab == 2)) resetSearch()
+                                    collectionTab = tab == 2
+                                    collectionId = null
+                                    inbox = tab == 1
                                     focus.clearFocus()
                                     scope.launch { grid.scrollToItem(0) }
                                 }
                             )) {
                                 if (active) Spacer(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.primary))
                                 val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Mark(icon, modifier = Modifier.size(19.dp), tint = color)
                                     Text(stringResource(label), color = color, style = MaterialTheme.typography.labelLarge)
@@ -190,20 +244,55 @@ fun LibraryScreen(
                         onEdit = { onEdit(current.id) }, onAttach = { onAttach(current.id) },
                         onReview = { mutate(R.string.lib_reviewed) { store.review(setOf(current.id)) } },
                         onParent = { history = history + it },
+                        onCollection = { chooseCollection(listOf(current.id)) },
+                        onRemoveMembership = activeCollection?.takeIf { it.search == null }?.let { collection ->
+                            { mutate(R.string.org_members_removed, after = { history = emptyList() }) {
+                                store.changeMembers(collection.id, setOf(current.id), add = false)
+                            } }
+                        },
+                        onSuggestions = if (suggested != null) ({ suggestionsOpen = true }) else null,
+                        onSimilar = if (similar.isNotEmpty()) ({ reviewingSimilar = true }) else null,
                         onRemove = { mutate(R.string.lib_removed, after = { history = emptyList() }) { store.remove(current.id, expectedRemixCount = current.remixCount) } },
                         onTag = { tag, automatic ->
                             history = emptyList(); endSelection(); query = ""; include = listOf(tag); exclude = emptyList()
                             domain = if (automatic) TagDomain.AUTOMATIC else TagDomain.MANUAL
-                            inbox = false; scope.launch { grid.scrollToItem(0) }
+                            inbox = false; collectionTab = false; collectionId = null; scope.launch { grid.scrollToItem(0) }
                         },
                         onSave = { title, desc, tags -> mutate(R.string.lib_saved) { store.update(current.id, title, desc, tags) } }
                     )
+                }
+            } else if (listingCollections) {
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Mark(Glyph.Folder, tint = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.org_collections), Modifier.weight(1f).padding(start = 8.dp),
+                        style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = { collectionDialog = "manual" }) {
+                        Mark(Glyph.Add, stringResource(R.string.org_new_collection))
+                    }
+                }
+                when {
+                    !collectionsReady -> LoadingPanel()
+                    collectionsFailed -> EmptyPanel(Glyph.Folder, stringResource(R.string.lib_read_error), null,
+                        stringResource(R.string.lib_retry)) { revision++ }
+                    else -> CollectionGrid(store, collections, revision + refreshKey, ::openCollection) { collectionDialog = "manual" }
                 }
             } else {
                 if (selecting) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = ::endSelection) { Mark(Glyph.Close, stringResource(R.string.lib_cancel)) }
                         Text(pluralStringResource(R.plurals.lib_selected, selectedIds.size, selectedIds.size), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        IconButton(onClick = { chooseCollection(selectedIds) }, enabled = selectedIds.isNotEmpty() && !mutating) {
+                            Mark(Glyph.Folder, stringResource(R.string.org_add_collection))
+                        }
+                        if (activeCollection?.search == null && activeCollection != null) {
+                            IconButton(onClick = {
+                                val ids = selectedIds.toSet()
+                                mutate(R.string.org_members_removed, true) { store.changeMembers(activeCollection.id, ids, add = false) }
+                            }, enabled = selectedIds.isNotEmpty() && !mutating) {
+                                Mark(Glyph.Close, stringResource(R.string.org_remove_members))
+                            }
+                        }
                         IconButton(onClick = { batch = true }, enabled = selectedIds.isNotEmpty() && !mutating) { Mark(Glyph.Tag, stringResource(R.string.lib_batch_tag)) }
                         IconButton(onClick = {
                             val ids = selectedIds.toSet()
@@ -213,19 +302,37 @@ fun LibraryScreen(
                 } else {
                     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 13.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Mark(Glyph.Drawer, modifier = Modifier.size(23.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 9.dp),
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                        if (collectionId == null) {
+                            Mark(Glyph.Drawer, modifier = Modifier.size(23.dp), tint = MaterialTheme.colorScheme.primary)
+                        } else {
+                            IconButton(onClick = { resetSearch(); collectionId = null }) {
+                                Mark(Glyph.Back, stringResource(R.string.org_back_collections))
+                            }
+                        }
+                        Text(activeCollection?.name ?: stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 9.dp),
+                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                         IconButton(onClick = onImport) { Mark(Glyph.Add, stringResource(R.string.lib_import_media)) }
                         Box {
                             IconButton(onClick = { more = true }) { Mark(Glyph.More, stringResource(R.string.lib_options)) }
                             DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.lib_select)) }, enabled = items.isNotEmpty(), onClick = { more = false; selecting = true })
+                                if (collectionId == null) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.org_save_search)) },
+                                        onClick = { more = false; collectionDialog = "smart" })
+                                } else {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.org_rename)) },
+                                        onClick = { more = false; collectionDialog = "rename" })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.org_delete)) },
+                                        onClick = { more = false; collectionDialog = "delete" })
+                                }
+                                DropdownMenuItem(text = { Text(stringResource(R.string.org_image_text)) },
+                                    onClick = { more = false; indexDialog = true })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.lib_backup)) }, onClick = { more = false; onBackup() })
                             }
                         }
                     }
-                    SearchBarRow(query, focus, hasOptions, onQuery = { query = it; scope.launch { grid.scrollToItem(0) } }, onFilters = { filters = true })
+                    SearchBarRow(query, focus, hasOptions, onQuery = { query = it.take(500); scope.launch { grid.scrollToItem(0) } }, onFilters = { filters = true })
                 }
                 if (results.loading && items.isEmpty()) LoadingPanel()
                 else if (results.failed && items.isEmpty()) EmptyPanel(Glyph.Drawer, stringResource(R.string.lib_read_error), null, stringResource(R.string.lib_retry)) { retry++ }
@@ -247,6 +354,7 @@ fun LibraryScreen(
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (sort != Sort.ADDED) ActiveFilter(sortLabel(sort)) { sort = Sort.ADDED }
                             if (domain != TagDomain.BOTH) ActiveFilter(domainLabel(domain)) { domain = TagDomain.BOTH }
+                            if (!imageText) ActiveFilter(stringResource(R.string.org_image_text_off)) { imageText = true }
                             include.forEach { tag -> ActiveFilter(stringResource(R.string.lib_included_tag, tag)) { include = include - tag } }
                             exclude.forEach { tag -> ActiveFilter(stringResource(R.string.lib_excluded_tag, tag)) { exclude = exclude - tag } }
                         }
@@ -255,6 +363,8 @@ fun LibraryScreen(
                         when {
                             filtered -> EmptyPanel(Glyph.Search, stringResource(R.string.lib_empty_search), stringResource(R.string.lib_empty_search_body),
                                 stringResource(R.string.lib_search_off), ::resetSearch)
+                            collectionId != null -> EmptyPanel(Glyph.Folder, stringResource(R.string.org_empty_collection),
+                                stringResource(R.string.org_empty_collection_help), stringResource(R.string.org_back_collections)) { collectionId = null }
                             inbox -> EmptyPanel(Glyph.Inbox, stringResource(R.string.lib_empty_inbox), stringResource(R.string.lib_empty_inbox_body),
                                 stringResource(R.string.lib_import_media), onImport)
                             else -> EmptyPanel(Glyph.Drawer, stringResource(R.string.lib_empty), stringResource(R.string.lib_empty_body),
@@ -283,8 +393,69 @@ fun LibraryScreen(
             }
         }
     }
-    if (filters) FiltersDialog(sort, domain, include, exclude, manualTags, autoTags, onClose = { filters = false }) { s, d, inc, exc ->
-        sort = s; domain = d; include = inc; exclude = exc; filters = false; scope.launch { grid.scrollToItem(0) }
+    if (filters) FiltersDialog(sort, domain, include, exclude, manualTags, autoTags, imageText, onClose = { filters = false }) { s, d, inc, exc, ocr ->
+        sort = s; domain = d; include = inc; exclude = exc; imageText = ocr; filters = false; scope.launch { grid.scrollToItem(0) }
+    }
+    when (collectionDialog) {
+        "manual", "smart", "new_members", "rename" -> {
+            val mode = collectionDialog
+            val initial = if (mode == "rename") activeCollection?.name.orEmpty() else ""
+            val heading = when (mode) {
+                "rename" -> R.string.org_rename
+                "smart" -> R.string.org_save_search
+                else -> R.string.org_new_collection
+            }
+            CollectionNameDialog(heading, initial, onClose = { collectionDialog = null }) { name ->
+                collectionDialog = null
+                val saved = if (mode == "smart") SavedSearch(query, include.toSet(), exclude.toSet(), sort, domain, imageText, inbox) else null
+                val members = if (mode == "new_members") memberTargets.toSet() else emptySet()
+                val id = collectionId
+                mutate(R.string.lib_saved, clearSelection = mode == "new_members") {
+                    if (mode == "rename" && id != null) store.renameCollection(id, name)
+                    else store.createCollection(name, saved, members)
+                }
+            }
+        }
+        "pick" -> PickCollectionDialog(collections, { collectionDialog = null },
+            onNew = { collectionDialog = "new_members" }) { id ->
+                collectionDialog = null
+                val ids = memberTargets.toSet()
+                mutate(R.string.lib_saved, clearSelection = true) { store.changeMembers(id, ids, add = true) }
+            }
+        "delete" -> activeCollection?.let { collection ->
+            AlertDialog(onDismissRequest = { collectionDialog = null },
+                title = { Text(stringResource(R.string.org_delete)) },
+                text = { Text(stringResource(R.string.org_delete_confirm, collection.name)) },
+                dismissButton = { TextButton(onClick = { collectionDialog = null }) { Text(stringResource(R.string.lib_cancel)) } },
+                confirmButton = { TextButton(onClick = {
+                    collectionDialog = null
+                    mutate(R.string.lib_removed, after = { collectionId = null; resetSearch() }) { store.deleteCollection(collection.id) }
+                }) { Text(stringResource(R.string.org_delete)) } })
+        }
+    }
+    if (indexDialog) IndexDialog(indexProgress, indexing, { indexDialog = false }, onIndex)
+
+    val currentItem = detail
+    val currentSuggestions = suggested
+    if (currentItem != null && suggestionsOpen && currentSuggestions != null) {
+        SuggestionsDialog(currentSuggestions, { suggestionsOpen = false }, onDismissSuggestion = {
+            suggestionsOpen = false
+            mutate(R.string.lib_saved) { store.dismissSuggestions(currentItem.id) }
+        }) { desc, tags ->
+            suggestionsOpen = false
+            mutate(R.string.lib_saved) { store.applySuggestions(currentItem.id, desc, tags) }
+        }
+    }
+    val similarItem = similar.firstOrNull()
+    if (reviewingSimilar && currentItem != null && similarItem != null) {
+        val groupName = stringResource(R.string.org_variant_name, itemTitle(currentItem)).take(100)
+        SimilarDialog(currentItem, similarItem, onClose = { reviewingSimilar = false }, onIgnore = {
+            reviewingSimilar = false
+            mutate(R.string.lib_saved) { store.dismissSimilarPair(currentItem.id, similarItem.id) }
+        }, onGroup = {
+            reviewingSimilar = false
+            mutate(R.string.lib_saved) { store.groupVariants(groupName, currentItem.id, similarItem.id) }
+        })
     }
     if (batch) BatchTagDialog(manualTags, onClose = { batch = false }) { tags ->
         val ids = selectedIds.toSet()

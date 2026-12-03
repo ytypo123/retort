@@ -121,6 +121,40 @@ internal data class ItemResult(
 
 @Dao
 internal interface CatalogDao {
+    @Query("SELECT * FROM collections ORDER BY name COLLATE NOCASE, id") fun collections(): List<CollectionRow>
+    @Query("SELECT * FROM collections WHERE id = :id") fun collection(id: Long): CollectionRow?
+    @Insert fun insertCollection(collection: CollectionRow): Long
+    @Query("UPDATE collections SET name = :name WHERE id = :id") fun renameCollection(id: Long, name: String)
+    @Query("DELETE FROM collections WHERE id = :id") fun deleteCollection(id: Long)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun addMembers(members: List<CollectionMember>)
+    @Query("DELETE FROM collection_members WHERE collectionId = :collectionId AND itemId IN (:ids)")
+    fun removeMembers(collectionId: Long, ids: List<Long>)
+    @Query("INSERT OR IGNORE INTO collection_members(collectionId,itemId) SELECT collectionId,:toId FROM collection_members WHERE itemId = :fromId")
+    fun moveMembers(fromId: Long, toId: Long)
+
+    @Query("""SELECT i.hash, min(i.mime) AS mime FROM items i
+        WHERE i.mime LIKE 'image/%'
+        AND (i.dateAdded >= :minDate OR i.hash IN (SELECT hash FROM image_index WHERE aspect < 0))
+        AND i.hash NOT IN (SELECT hash FROM image_index WHERE aspect >= 0)
+        GROUP BY i.hash ORDER BY max(i.dateAdded) DESC, i.hash LIMIT :limit""")
+    fun pendingIndex(minDate: Long, limit: Int): List<IndexTarget>
+    @Query("SELECT count(DISTINCT hash) FROM items WHERE mime LIKE 'image/%'") fun imageTotal(): Int
+    @Query("SELECT count(*) FROM image_index WHERE aspect >= 0 AND hash IN (SELECT hash FROM items)") fun indexedTotal(): Int
+    @Query("SELECT * FROM image_index WHERE hash = :hash") fun indexed(hash: String): IndexedImage?
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun queueIndex(result: IndexedImage)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) fun saveIndex(result: IndexedImage)
+    @Query("DELETE FROM image_index WHERE hash = :hash") fun removeIndex(hash: String)
+    @Query("SELECT EXISTS(SELECT 1 FROM dismissed_suggestions WHERE itemId = :itemId)")
+    fun suggestionDismissed(itemId: Long): Boolean
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun dismissSuggestion(value: DismissedSuggestion)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun dismissSimilarity(value: SimilarityDismissal)
+    @Query("""SELECT i.id AS itemId, ix.recognized, ix.fingerprint, ix.aspect FROM items i
+        JOIN image_index ix ON ix.hash = i.hash
+        WHERE i.id != :id AND ix.hash != :hash AND ix.fingerprint IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM similarity_dismissals d
+            WHERE d.firstId = min(:id,i.id) AND d.secondId = max(:id,i.id))""")
+    fun similarityCandidates(id: Long, hash: String): List<SimilarityRow>
+
     @Insert fun insertItem(item: ItemRow): Long
     @Update fun updateItem(item: ItemRow)
     @Insert fun insertSource(source: SourceRow)
@@ -155,8 +189,9 @@ internal interface CatalogDao {
     fun facts(ids: List<Long>): List<FileFact>
 }
 
-@Database(entities = [ItemRow::class, SourceRow::class, TagRow::class, ShareEvent::class],
-    views = [FileFact::class], version = 1, exportSchema = true)
+@Database(entities = [ItemRow::class, SourceRow::class, TagRow::class, ShareEvent::class, CollectionRow::class,
+    CollectionMember::class, IndexedImage::class, DismissedSuggestion::class, SimilarityDismissal::class],
+    views = [FileFact::class], version = 2, exportSchema = true)
 internal abstract class DrawerDatabase : RoomDatabase() {
     abstract fun catalog(): CatalogDao
 }

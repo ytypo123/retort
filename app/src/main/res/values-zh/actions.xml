@@ -6,7 +6,7 @@
     <string name="create_backup">保存备份</string>
     <string name="restore_backup">恢复备份</string>
     <string name="restore_question">替换当前收藏库？</string>
-    <string name="restore_explanation">恢复备份将替换此设备上的所有项目、标签、版本和分享记录。如需保留当前收藏库，请先保存备份。</string>
+    <string name="restore_explanation">恢复备份将替换此设备上的所有项目、标签、版本、收藏集和分享记录。如需保留当前收藏库，请先保存备份。</string>
     <string name="cancel_action">取消</string>
     <string name="importing">正在导入收藏库…</string>
     <string name="backing_up">正在写入备份…</string>

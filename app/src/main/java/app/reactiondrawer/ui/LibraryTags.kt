@@ -104,10 +104,11 @@ internal fun domainLabel(domain: TagDomain) = stringResource(when (domain) {
 @Composable
 internal fun FiltersDialog(
     currentSort: Sort, currentDomain: TagDomain, included: List<String>, excluded: List<String>,
-    manual: List<String>, auto: List<String>, onClose: () -> Unit,
-    onApply: (Sort, TagDomain, List<String>, List<String>) -> Unit
+    manual: List<String>, auto: List<String>, currentImageText: Boolean, onClose: () -> Unit,
+    onApply: (Sort, TagDomain, List<String>, List<String>, Boolean) -> Unit
 ) {
     var sort by rememberSaveable { mutableStateOf(currentSort) }
+    var imageText by rememberSaveable { mutableStateOf(currentImageText) }
     var domain by rememberSaveable { mutableStateOf(currentDomain) }
     var include by rememberSaveable { mutableStateOf(included) }
     var exclude by rememberSaveable { mutableStateOf(excluded) }
@@ -135,16 +136,19 @@ internal fun FiltersDialog(
                         FilterChip(domain == option, { domain = option }, { Text(domainLabel(option)) }, shape = MaterialTheme.shapes.extraSmall)
                     }
                 }
+                FilterChip(imageText, { imageText = !imageText },
+                    { Text(stringResource(R.string.org_image_text)) }, shape = MaterialTheme.shapes.extraSmall)
+                Text(stringResource(R.string.org_namespace_help), style = MaterialTheme.typography.bodySmall)
                 TagEntry(stringResource(R.string.lib_include), include, includeDraft, choices, { include = it }, { includeDraft = it })
                 TagEntry(stringResource(R.string.lib_exclude), exclude, excludeDraft, choices, { exclude = it }, { excludeDraft = it })
                 TextButton(onClick = {
-                    sort = Sort.ADDED; domain = TagDomain.BOTH
+                    sort = Sort.ADDED; domain = TagDomain.BOTH; imageText = true
                     include = emptyList(); exclude = emptyList(); includeDraft = ""; excludeDraft = ""
                 }) { Text(stringResource(R.string.lib_reset)) }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onApply(sort, domain, include.plusTag(includeDraft), exclude.plusTag(excludeDraft)) }) {
+            TextButton(onClick = { onApply(sort, domain, include.plusTag(includeDraft), exclude.plusTag(excludeDraft), imageText) }) {
                 Text(stringResource(R.string.lib_apply))
             }
         },

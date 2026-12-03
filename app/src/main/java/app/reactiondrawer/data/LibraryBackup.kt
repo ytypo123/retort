@@ -17,7 +17,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
-/** Version 1 archives contain UTF-8 library.json and one media/<sha256> entry per original. */
+/** Portable archives contain UTF-8 library.json and one media/<sha256> entry per original. */
 internal object LibraryBackup {
     private const val MANIFEST = "library.json"
     private const val FORMAT = "app.reactiondrawer.backup"
@@ -26,14 +26,20 @@ internal object LibraryBackup {
 
     // Fixed schema keeps SQL identifiers and file paths independent of archive input.
     private data class Table(val name: String, val columns: List<String>, val orderBy: String)
-    private val tables = listOf(
+    private val versionOne = listOf(
         Table("items", listOf("id", "title", "description", "dateAdded", "inbox", "hash", "mime", "parentId", "recipe"), "id"),
         Table("sources", listOf("id", "itemId", "title", "text", "url", "app"), "id"),
         Table("item_tags", listOf("itemId", "name"), "itemId,name"),
         Table("share_events", listOf("token", "itemId", "sharedAt"), "token")
     )
-    private val integerColumns = setOf("id", "dateAdded", "inbox", "parentId", "itemId", "sharedAt")
-    private val nullableColumns = setOf("hash", "mime", "parentId", "recipe")
+    private val tables = versionOne + listOf(
+        Table("collections", listOf("id", "name", "search"), "id"),
+        Table("collection_members", listOf("collectionId", "itemId"), "collectionId,itemId"),
+        Table("dismissed_suggestions", listOf("itemId"), "itemId"),
+        Table("similarity_dismissals", listOf("firstId", "secondId"), "firstId,secondId")
+    )
+    private val integerColumns = setOf("id", "dateAdded", "inbox", "parentId", "itemId", "sharedAt", "collectionId", "firstId", "secondId")
+    private val nullableColumns = setOf("hash", "mime", "parentId", "recipe", "search")
 
     /** The caller serializes library operations. This method closes the destination stream. */
     fun write(db: SupportSQLiteDatabase, blobs: File, output: OutputStream) {
@@ -42,7 +48,7 @@ internal object LibraryBackup {
             try {
                 zip.putNextEntry(ZipEntry(MANIFEST))
                 val writer = JsonWriter(zip.writer(Charsets.UTF_8))
-                writer.beginObject().name("format").value(FORMAT).name("version").value(1L)
+                writer.beginObject().name("format").value(FORMAT).name("version").value(2L)
                 writer.name("tables").beginObject()
                 for (table in tables) {
                     writer.name(table.name).beginArray()
@@ -136,6 +142,11 @@ internal object LibraryBackup {
                 db.execSQL("PRAGMA defer_foreign_keys=ON")
                 for (table in tables.asReversed()) db.execSQL("DELETE FROM ${table.name}")
                 load()
+                db.execSQL("DELETE FROM image_index WHERE hash NOT IN (SELECT hash FROM items WHERE hash IS NOT NULL)")
+                db.query("""SELECT 1 FROM collection_members m JOIN collections c ON c.id = m.collectionId
+                    WHERE c.search IS NOT NULL LIMIT 1""").use {
+                    validate(!it.moveToFirst(), "Smart collections cannot contain manual members")
+                }
                 db.query("PRAGMA foreign_key_check").use { validate(!it.moveToFirst(), "Broken item reference") }
                 db.query("""SELECT i.id FROM items i LEFT JOIN items parent ON parent.id = i.parentId
                     WHERE (i.hash IS NULL) != (i.mime IS NULL)
@@ -175,22 +186,31 @@ internal object LibraryBackup {
 
     private fun readManifest(db: SupportSQLiteDatabase, reader: JsonReader) {
         val fields = mutableSetOf<String>()
+        var version: String? = null
+        var present: Set<String>? = null
         reader.beginObject()
         while (reader.hasNext()) {
             val name = reader.nextName()
             validate(fields.add(name), "Duplicate manifest field")
             when (name) {
                 "format" -> validate(reader.peek() == JsonToken.STRING && reader.nextString() == FORMAT, "Unknown backup format")
-                "version" -> validate(reader.peek() == JsonToken.NUMBER && reader.nextString() == "1", "Unsupported backup version")
-                "tables" -> readTables(db, reader)
+                "version" -> if (reader.peek() == JsonToken.NUMBER) version = reader.nextString()
+                    else throw IOException("Unsupported backup version")
+                "tables" -> present = readTables(db, reader)
                 else -> throw IOException("Unknown manifest field")
             }
         }
         reader.endObject()
+        val required = when (version) {
+            "1" -> versionOne
+            "2" -> tables
+            else -> throw IOException("Unsupported backup version")
+        }
+        validate(present == required.map { it.name }.toSet(), "Incomplete table set")
         validate(fields.size == 3 && reader.peek() == JsonToken.END_DOCUMENT, "Incomplete or trailing manifest data")
     }
 
-    private fun readTables(db: SupportSQLiteDatabase, reader: JsonReader) {
+    private fun readTables(db: SupportSQLiteDatabase, reader: JsonReader): Set<String> {
         val seen = mutableSetOf<String>()
         reader.beginObject()
         while (reader.hasNext()) {
@@ -206,7 +226,7 @@ internal object LibraryBackup {
             }
         }
         reader.endObject()
-        validate(seen.size == tables.size, "Incomplete table set")
+        return seen
     }
 
     private fun readRow(reader: JsonReader, table: Table, statement: SupportSQLiteStatement) {
@@ -228,7 +248,7 @@ internal object LibraryBackup {
                     val value = reader.nextString().toLongOrNull() ?: throw IOException("Invalid integer")
                     when (column) {
                         "inbox" -> validate(value == 0L || value == 1L, "Invalid inbox flag")
-                        "id", "itemId", "parentId" -> validate(value > 0L, "Invalid identifier")
+                        "id", "itemId", "parentId", "collectionId", "firstId", "secondId" -> validate(value > 0L, "Invalid identifier")
                     }
                     statement.bindLong(index, value)
                 }
@@ -239,6 +259,8 @@ internal object LibraryBackup {
                         "hash" -> validate(sha256.matches(value), "Invalid media digest")
                         "mime" -> validate((value.startsWith("image/") || value.startsWith("video/"))
                             && value.length > 6 && value.none { it.isWhitespace() }, "Invalid media type")
+                        "search" -> SavedSearch.decode(value)
+                        "name" -> if (table.name == "collections") validate(value.isNotBlank() && value.length <= 100, "Invalid collection name")
                         "token" -> validate(value.isNotBlank(), "Empty share token")
                     }
                     statement.bindString(index, value)

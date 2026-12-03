@@ -14,7 +14,8 @@ import kotlinx.coroutines.withContext
 
 internal data class BrowseQuery(
     val text: String, val include: Set<String>, val exclude: Set<String>,
-    val inbox: Boolean, val sort: Sort, val domain: TagDomain
+    val inbox: Boolean, val sort: Sort, val domain: TagDomain,
+    val imageText: Boolean, val collectionId: Long?
 )
 
 internal data class BrowseResults(
@@ -44,7 +45,7 @@ internal fun rememberBrowseResults(
             val result = try {
                 withContext(Dispatchers.IO) {
                     library.searchPage(query.text, query.include, query.exclude, query.inbox, query.sort,
-                        query.domain, limit = 60, offset = offset)
+                        query.domain, limit = 60, offset = offset, imageText = query.imageText, collectionId = query.collectionId)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

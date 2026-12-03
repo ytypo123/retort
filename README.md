@@ -1,13 +1,13 @@
 # Reaction Drawer
 
-Reaction Drawer is a free, offline Android library for reaction images, GIFs, videos, and the links you save them from. The dark thumbnail browser keeps search, tag filters, and Inbox review within reach. Each item has its own description, tags, source history, and share history. Version 0.1 uses Kotlin, Jetpack Compose, and a local Room/SQLite database. The application ID is `app.reactiondrawer`.
+Reaction Drawer is a free, offline Android library for reaction images, GIFs, videos, and the links you save them from. The dark thumbnail browser keeps search, tag filters, and Inbox review within reach. Each item has its own description, tags, source history, and share history. Version 0.2 uses Kotlin, Jetpack Compose, and a local Room/SQLite database. The application ID is `app.reactiondrawer`.
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **ReactionDrawer-0.1.0.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Open the signed **ReactionDrawer-0.2.0.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r ReactionDrawer-0.1.0.apk
+adb install -r ReactionDrawer-0.2.0.apk
 ```
 
 For in-place updates, install a newer APK signed with the same key. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
@@ -23,6 +23,16 @@ For in-place updates, install a newer APK signed with the same key. Make a libra
 A duplicate import compares the SHA-256 of the entire file. Identical bytes share one original and accumulate distinct supplied sources. Visually similar crops, recompressions, and screenshots count as separate images. A shared Reddit link can include the post title or caption if the sender includes it. If the sender provides only a URL, it becomes a link item. Use **Attach media** later. No page scraping or remote lookup takes place.
 
 Share history counts Android share-sheet target selections. It cannot report message delivery or whether you finished sending the draft. Canceling the chooser leaves the count unchanged. The library records the item and timestamp. Recipient names and conversations stay with the receiving app.
+
+## Collections and image text
+
+- **Manual collections.** Create a collection from the Collections tab or choose **Add to collection** from an item or long-press selection. Items can belong to multiple collections. Removing a membership or deleting a collection leaves the media in the library.
+- **Smart collections.** Set a query, tag filters, image text, or sort, then choose **More options → Save search as collection**. For example, put `series:*` under **Include tags** and save it as **TV Shows**. Smart collections update as matching media and tags change. Additional filters inside a collection apply to that view.
+- **Image text.** Text recognized in still images is searchable by default. Toggle **Image text** in Search filters. Under **More options → Image text**, you can see index progress and queue files already in your library. New imports are indexed automatically. Indexing runs while the app process is alive and resumes when you reopen it. The bundled engine targets English and common Latin-script captions.
+- **Suggestions.** Available suggestions appear in an item's details. They reuse your existing tags based on words in image text or supplied source context. A blank description can be filled from recognized text or source text. Review, edit, or dismiss suggestions before adding them to your metadata.
+- **Similar images.** Open **Review similar images** when an item has a candidate. Reaction Drawer compares still-image fingerprints, approximate aspect ratios, and recognized captions. Review the pair, group it in a manual collection, or dismiss the match. Similarity can miss variants or flag unrelated images, especially when text recognition misses a caption.
+
+A v0.2 APK signed with the same key updates v0.1 in place. Android applies the local database migration on first open. v0.2 restores v0.1 backup ZIPs and includes collections, memberships, and review decisions in new ZIPs. The image text and similarity index is derived from media and can be regenerated locally. Keep a v0.1 backup if you plan to reinstall v0.1.
 
 ## Back up or move phones
 
@@ -57,6 +67,6 @@ Find the signed APK in `app/build/outputs/apk/release/app-release.apk`. Keep the
 
 Reaction Drawer requests no Internet or broad photo-library permission. Imports use Android URI grants. Exports hand the receiving app read access to a temporary copy. Android cloud backup is disabled. All core functions work in airplane mode. The app contains no accounts, ads, subscriptions, analytics, or hosted services.
 
-Image and video support follows the codecs on the device. Animated GIF/WebP and video share as originals. The still-image editor bounds working resolution to 4 megapixels and 2560 pixels on the longest edge. The messaging preset creates a separate file and preserves the library original. AI tagging, generated descriptions, bring-your-own-key providers, remote upload/download, and visual near-duplicate matching are outside 0.1.
+Image and video support follows the codecs on the device. Animated GIF/WebP and video share as originals. The still-image editor bounds working resolution to 4 megapixels and 2560 pixels on the longest edge. The messaging preset creates a separate file and preserves the library original. Bring-your-own-key providers, generative vision tagging, remote upload/download, and Reddit page fetching are outside v0.2. The local text recognition engine uses the bundled Tesseract English model. [OCR credits](app/src/main/assets/tessdata/NOTICE)
 
 This is an independently implemented Android app inspired by Hydrus Network and the OhMyMeme project. It uses its own database and backup format. Existing Hydrus or OhMyMeme backups need a future importer. The original OhMyMeme Android authors include TNTXZ, Adsicmes, RhoPaper, FrZ, and other contributors. Reaction Drawer source is licensed under GPL-3.0. [License](LICENSE) · [OhMyMeme](https://github.com/OhMyMeme/OhMyMeme-Android) · [Hydrus Network](https://github.com/hydrusnetwork/hydrus)

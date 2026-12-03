@@ -1,0 +1,36 @@
+<resources>
+    <string name="org_collections">Collections</string>
+    <string name="org_no_collections">No collections yet</string>
+    <string name="org_collection_help">Create a collection or save a library search.</string>
+    <string name="org_new_collection">New collection</string>
+    <string name="org_manual">Manual</string>
+    <string name="org_smart">Smart</string>
+    <string name="org_collection_summary">%1$s · %2$s</string>
+    <string name="org_collection_name">Collection name</string>
+    <string name="org_add_collection">Add to collection</string>
+    <string name="org_remove_members">Remove from collection</string>
+    <string name="org_members_removed">Removed from collection</string>
+    <string name="org_save_search">Save search as collection</string>
+    <string name="org_rename">Rename collection</string>
+    <string name="org_delete">Delete collection</string>
+    <string name="org_delete_confirm">Delete “%s”? Its items will stay in your library.</string>
+    <string name="org_back_collections">Back to collections</string>
+    <string name="org_empty_collection">No items in this collection</string>
+    <string name="org_empty_collection_help">Add items to a manual collection or update the tags that match a smart collection.</string>
+    <string name="org_image_text">Image text</string>
+    <string name="org_image_text_off">Include image text</string>
+    <string name="org_index_help">Reaction Drawer reads Latin-script text in still images on this device. New imports are checked automatically. Use the button below to include older images.</string>
+    <string name="org_index_count">%1$d of %2$d image files checked</string>
+    <string name="org_index_now">Index pending images</string>
+    <string name="org_index_failed">Could not index images. Try again.</string>
+    <string name="org_namespace_help">Use series:* to match any tag in a namespace.</string>
+    <string name="org_suggestions">Suggestions</string>
+    <string name="org_reuse_tags">Suggested tags from your library</string>
+    <string name="org_dismiss_suggestions">Dismiss suggestions</string>
+    <string name="org_accept_suggestions">Accept suggestions</string>
+    <string name="org_similar">Review similar images</string>
+    <string name="org_ignore_match">Dismiss match</string>
+    <string name="org_group_variants">Group in a collection</string>
+    <string name="org_variant_name">%s variants</string>
+    <string name="org_shared_times">Shared %d times</string>
+</resources>
