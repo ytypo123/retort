@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_heading">二次创作</string>
+    <string name="editor_save">保存作品</string>
+    <string name="editor_source_preview">作品预览</string>
+    <string name="editor_crop">裁剪</string>
+    <string name="editor_caption">配文</string>
+    <string name="editor_rotate">旋转 90°</string>
+    <string name="editor_full">完整画面</string>
+    <string name="editor_square">正方形</string>
+    <string name="editor_wide">宽屏</string>
+    <string name="editor_horizontal">水平裁剪范围</string>
+    <string name="editor_vertical">垂直裁剪范围</string>
+    <string name="editor_position">配文位置</string>
+    <string name="editor_top">顶部</string>
+    <string name="editor_bottom">底部</string>
+    <string name="editor_caption_count">%1$d / %2$d</string>
+    <string name="editor_invalid_recipe">无法读取该作品的编辑记录。</string>
+    <string name="editor_unavailable">此设备无法编辑该文件。</string>
+    <string name="editor_save_error">无法保存作品。当前编辑内容仍然保留。</string>
+    <string name="editor_export">分享文件</string>
+    <string name="editor_original">原文件</string>
+    <string name="editor_original_hint">保留原文件及其元数据。</string>
+    <string name="editor_messaging">消息</string>
+    <string name="editor_messaging_hint">最大 1 MB，最长边不超过 1280 像素。透明图片使用 PNG。</string>
+    <string name="editor_custom">自选格式</string>
+    <string name="editor_custom_hint">为副本选择格式和最大尺寸。</string>
+    <string name="editor_format">文件格式</string>
+    <string name="editor_edge">最长边</string>
+    <string name="editor_quality">质量</string>
+    <string name="editor_pixels">%1$d 像素</string>
+    <string name="editor_quality_value">%1$d%%</string>
+    <string name="editor_jpeg_background">JPEG 会将透明区域填充为白色。</string>
+    <string name="editor_file_summary">%1$s · %2$s</string>
+    <string name="editor_ready_preview">待分享的文件</string>
+    <string name="editor_output_details">%1$s · %2$d × %3$d</string>
+    <string name="editor_output_unavailable">无法准备文件，请尝试其他格式或尺寸。</string>
+    <string name="editor_share_action">选择应用</string>
+    <string name="editor_only_original">分享原文件可保留所有帧和文件信息。</string>
+    <string name="editor_back">返回</string>
+    <string name="editor_loading">正在生成预览</string>
+    <string name="editor_crop_range">%1$d–%2$d%%</string>
+    <string name="editor_source_info">原图 · %1$s · %2$d × %3$d</string>
+</resources>

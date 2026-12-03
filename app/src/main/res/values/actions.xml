@@ -1,0 +1,29 @@
+<resources>
+    <string name="add_media">Add to your drawer</string>
+    <string name="pick_photos">Choose photos and videos</string>
+    <string name="pick_files">Browse files</string>
+    <string name="library_backup">Library backup</string>
+    <string name="create_backup">Save backup</string>
+    <string name="restore_backup">Restore backup</string>
+    <string name="restore_question">Replace this library?</string>
+    <string name="restore_explanation">Restoring this backup replaces all items, tags, versions, and share history on this device. Save a backup first to keep your current library.</string>
+    <string name="cancel_action">Cancel</string>
+    <string name="importing">Importing into your drawer…</string>
+    <string name="backing_up">Writing backup…</string>
+    <string name="restoring">Checking and restoring backup…</string>
+    <string name="preparing">Preparing share…</string>
+    <string name="backup_done">Backup saved.</string>
+    <string name="restore_done">Library restored.</string>
+    <string name="file_unavailable">The file could not be opened.</string>
+    <string name="no_picker">This device has no file picker available.</string>
+    <string name="item_missing">This item is no longer in the library.</string>
+    <string name="remix_title">%s (remix)</string>
+    <string name="share_failed">Could not open the file or share sheet. Try again.</string>
+    <string name="import_failed">Could not read the shared content. Try choosing it again.</string>
+    <string name="backup_failed">Could not write the backup. Check available space and choose a writable destination.</string>
+    <string name="restore_failed">Could not restore the library. Check that the file is a complete Reaction Drawer backup and that your device has enough free space.</string>
+    <string name="import_added">%d added</string>
+    <string name="import_matched">%d already in library</string>
+    <string name="import_attached">%d attached</string>
+    <string name="import_skipped">%d failed</string>
+</resources>

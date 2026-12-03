@@ -1,0 +1,320 @@
+package app.reactiondrawer.data
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.room.Room
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.Locale
+
+/** Calls do disk I/O. Use a background thread and retain item IDs rather than stale file handles. */
+class Library internal constructor(
+    private val context: Context,
+    private val database: DrawerDatabase,
+    private val blobDirectory: File
+) {
+    constructor(context: Context) : this(
+        context.applicationContext, sharedDatabase(context.applicationContext),
+        File(context.applicationContext.filesDir, "media")
+    )
+
+    private val dao get() = database.catalog()
+
+    companion object {
+        // One lock covers both file changes and SQLite transactions, including full restores.
+        private val lock = Any()
+        private var shared: DrawerDatabase? = null
+        private fun sharedDatabase(context: Context): DrawerDatabase = synchronized(lock) {
+            shared ?: Room.databaseBuilder(context, DrawerDatabase::class.java, "drawer.db")
+                .addCallback(object : androidx.room.RoomDatabase.Callback() {
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        val blobs = File(context.filesDir, "media")
+                        val files = blobs.listFiles() ?: return
+                        val live = mutableSetOf<String>()
+                        db.query("SELECT DISTINCT hash FROM items WHERE hash IS NOT NULL").use { cursor ->
+                            while (cursor.moveToNext()) live.add(cursor.getString(0))
+                        }
+                        // A killed import or restore may leave a partial stage or an unpublished blob.
+                        val digest = Regex("[0-9a-f]{64}")
+                        for (file in files) {
+                            when {
+                                file.isDirectory && file.name.startsWith(".restore-") -> file.deleteRecursively()
+                                file.isFile && file.name.endsWith(".part") -> file.delete()
+                                file.isFile && digest.matches(file.name) && file.name !in live -> file.delete()
+                            }
+                        }
+                    }
+                }).build().also { shared = it }
+        }
+    }
+
+    fun search(
+        query: String = "", include: Set<String> = emptySet(), exclude: Set<String> = emptySet(),
+        inboxOnly: Boolean = false, sort: Sort = Sort.ADDED, domain: TagDomain = TagDomain.BOTH
+    ): List<Item> = synchronized(lock) {
+        val predicates = mutableListOf<String>()
+        val args = mutableListOf<Any>()
+        val tagTable = domain.table()
+        if (inboxOnly) predicates += "i.inbox = 1"
+        for (term in query.trim().split(Regex("\\s+")).filter(String::isNotEmpty)) {
+            predicates += """(instr(lower(i.title), lower(?)) > 0 OR instr(lower(i.description), lower(?)) > 0
+                OR EXISTS (SELECT 1 FROM sources s WHERE s.itemId = i.id AND (
+                  instr(lower(s.title), lower(?)) > 0 OR instr(lower(s.text), lower(?)) > 0 OR
+                  instr(lower(s.url), lower(?)) > 0 OR instr(lower(s.app), lower(?)) > 0))
+                OR i.id IN (SELECT t.itemId FROM $tagTable t WHERE instr(lower(t.name), lower(?)) > 0))"""
+            repeat(7) { args.add(term) }
+        }
+        // Compute matching IDs once. On Android 9 a correlated EXISTS over the compound file-facts
+        // view can rebuild its temporary tables for each item in the library.
+        val required = normalizeTags(include)
+        if (required.isNotEmpty()) {
+            val values = required.joinToString(",") { "?" }
+            predicates += """i.id IN (SELECT t.itemId FROM $tagTable t WHERE t.name IN ($values)
+                GROUP BY t.itemId HAVING count(DISTINCT t.name) = ?)"""
+            args.addAll(required)
+            args.add(required.size)
+        }
+        val blocked = normalizeTags(exclude)
+        if (blocked.isNotEmpty()) {
+            val values = blocked.joinToString(",") { "?" }
+            predicates += "i.id NOT IN (SELECT t.itemId FROM $tagTable t WHERE t.name IN ($values))"
+            args.addAll(blocked)
+        }
+        val order = when (sort) {
+            Sort.ADDED -> "i.dateAdded DESC, i.id DESC"
+            Sort.LAST_SHARED -> "lastShared DESC, i.dateAdded DESC, i.id DESC"
+            Sort.SHARE_COUNT -> "shareCount DESC, lastShared DESC, i.dateAdded DESC, i.id DESC"
+        }
+        readItems(predicates, args, order)
+    }
+
+    fun get(id: Long): Item? = synchronized(lock) {
+        readItems(listOf("i.id = ?"), listOf(id), "i.id").firstOrNull()
+    }
+
+    fun tags(domain: TagDomain = TagDomain.MANUAL): List<String> = synchronized(lock) {
+        dao.tagNames(SimpleSQLiteQuery("SELECT DISTINCT name FROM ${domain.table()} ORDER BY name"))
+    }
+
+    fun update(id: Long, title: String, description: String, tags: Set<String>) = synchronized(lock) {
+        database.runInTransaction {
+            val row = requireNotNull(dao.item(id)) { "Item no longer exists" }
+            dao.updateItem(row.copy(title = title.trim(), description = description))
+            dao.clearTags(id)
+            insertTags(id, tags)
+        }
+    }
+
+    fun addTags(ids: Set<Long>, tags: Set<String>) = synchronized(lock) {
+        database.runInTransaction { for (id in ids) insertTags(id, tags) }
+    }
+
+    fun review(ids: Set<Long>) = synchronized(lock) {
+        database.runInTransaction { ids.chunked(500).forEach(dao::review) }
+    }
+
+    /** Remove our local versions. The picker source is never written to or deleted. */
+    fun remove(id: Long, expectedRemixCount: Int? = null) = synchronized(lock) {
+        val hashes = database.runInTransaction<List<String>> {
+            require(expectedRemixCount == null || dao.remixCount(id) == expectedRemixCount) { "Linked remixes changed" }
+            val affected = dao.deletionHashes(id)
+            dao.remove(id)
+            affected
+        }
+        hashes.forEach(::deleteIfUnreferenced)
+    }
+
+    /** Supports any image or video recognized by the device. Copies bytes while the URI grant is live. */
+    fun importImage(uri: Uri, source: Source, attachTo: Long? = null): Long = importImageResult(uri, source, attachTo).id
+
+    fun importImageResult(uri: Uri, source: Source, attachTo: Long? = null): ImportDecision = synchronized(lock) {
+        require(uri.scheme == "content" || uri.scheme == "file") { "Use a local media URI" }
+        val filename = displayName(uri)
+        val incoming = if (source.title.isBlank()) source.copy(title = filename.orEmpty()) else source
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open media")
+        withBlob(input, null) { hash, mime ->
+            val link = attachTo?.let {
+                requireNotNull(dao.item(it)) { "Item no longer exists" }.also { row ->
+                    require(row.hash == null && row.parentId == null) { "Only a link or a note can receive an original" }
+                }
+            }
+            val duplicate = dao.original(hash)
+            val id = when {
+                duplicate != null && link != null -> {
+                    mergeLink(link, duplicate)
+                    duplicate.id
+                }
+                duplicate != null -> duplicate.id
+                link != null -> {
+                    dao.updateItem(link.copy(hash = hash, mime = mime))
+                    link.id
+                }
+                else -> dao.insertItem(ItemRow(title = incoming.title.ifBlank { source.text.lineSequence().firstOrNull().orEmpty() },
+                    dateAdded = System.currentTimeMillis(), hash = hash, mime = mime))
+            }
+            rememberSource(id, incoming)
+            val disposition = when {
+                link != null -> ImportDisposition.ATTACHED
+                duplicate != null -> ImportDisposition.MATCHED
+                else -> ImportDisposition.ADDED
+            }
+            ImportDecision(id, disposition)
+        }
+    }
+
+    fun importLink(source: Source): Long = importLinkResult(source).id
+
+    fun importLinkResult(source: Source): ImportDecision = synchronized(lock) {
+        require(source.url.isNotBlank() || source.title.isNotBlank() || source.text.isNotBlank()) { "Empty share" }
+        database.runInTransaction<ImportDecision> {
+            val existing = source.url.takeIf { it.isNotBlank() }?.let(dao::byUrl)
+            val id = existing?.id ?: dao.insertItem(
+                ItemRow(title = source.title.ifBlank { source.text.lineSequence().firstOrNull().orEmpty().ifBlank { source.url } },
+                    dateAdded = System.currentTimeMillis())
+            )
+            rememberSource(id, source)
+            ImportDecision(id, if (existing == null) ImportDisposition.ADDED else ImportDisposition.MATCHED)
+        }
+    }
+
+    fun saveRemix(
+        parentId: Long, title: String, recipe: String, rendered: File, mime: String, remixId: Long? = null
+    ): Long = synchronized(lock) {
+        val parent = requireNotNull(dao.item(parentId)) { "Original no longer exists" }
+        require(parent.hash != null && parent.parentId == null && parent.mime?.startsWith("image/") == true) { "Choose an original image" }
+        val existing = remixId?.let {
+            requireNotNull(dao.item(it)) { "Remix no longer exists" }.also { row ->
+                require(row.parentId == parentId) { "Original does not match this remix" }
+            }
+        }
+        val id = withBlob(rendered.inputStream(), mime) { hash, type ->
+            val row = existing ?: ItemRow(title = title, dateAdded = System.currentTimeMillis(), parentId = parentId)
+            val edited = row.copy(title = title, hash = hash, mime = type, recipe = recipe)
+            if (existing == null) {
+                val newId = dao.insertItem(edited)
+                insertTags(newId, dao.itemTags(parentId))
+                dao.sources(parentId).forEach { rememberSource(newId, it.source) }
+                newId
+            } else {
+                dao.updateItem(edited)
+                existing.id
+            }
+        }
+        existing?.hash?.let(::deleteIfUnreferenced)
+        id
+    }
+
+    /** The chooser callback supplies one token per launch, so a repeated broadcast counts once. */
+    fun recordShare(id: Long, token: String) = synchronized(lock) {
+        require(token.isNotBlank())
+        if (dao.item(id) != null) dao.insertShare(ShareEvent(token, id, System.currentTimeMillis()))
+    }
+
+    fun backup(out: OutputStream) = synchronized(lock) {
+        LibraryBackup.write(database.openHelper.writableDatabase, blobDirectory, out)
+    }
+
+    fun restore(input: InputStream) = synchronized(lock) {
+        LibraryBackup.restore(database.openHelper.writableDatabase, blobDirectory, input)
+    }
+
+    private fun readItems(where: List<String>, args: List<Any>, order: String): List<Item> {
+        val clause = if (where.isEmpty()) "" else where.joinToString(" AND ", " WHERE ")
+        val sql = """SELECT i.*, (SELECT count(*) FROM share_events e WHERE e.itemId = i.id) AS shareCount,
+            (SELECT max(sharedAt) FROM share_events e WHERE e.itemId = i.id) AS lastShared,
+            (SELECT count(*) FROM items child WHERE child.parentId = i.id) AS remixCount
+            FROM items i $clause ORDER BY $order"""
+        val rows = dao.search(SimpleSQLiteQuery(sql, args.toTypedArray()))
+        val facts = rows.map { it.row.id }.chunked(500).flatMap(dao::facts).groupBy({ it.itemId }, { it.name })
+        return rows.map { result ->
+            val row = result.row
+            Item(row.id, row.title, row.description, row.dateAdded, row.inbox, result.tags.sorted(),
+                result.sources.sortedBy { it.id }.map { it.source }, row.hash?.let { File(blobDirectory, it) },
+                row.mime, row.parentId, row.recipe, result.shareCount, result.lastShared, facts[row.id].orEmpty().sorted(),
+                result.remixCount)
+        }
+    }
+
+    private fun displayName(uri: Uri): String? {
+        if (uri.scheme == "file") return uri.lastPathSegment
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
+            }
+        }.getOrNull()
+    }
+
+    private fun rememberSource(id: Long, source: Source) {
+        if (source != Source() && dao.sources(id).none { it.source == source }) dao.insertSource(SourceRow(itemId = id, source = source))
+    }
+
+    private fun mergeLink(link: ItemRow, original: ItemRow) {
+        dao.sources(link.id).forEach { rememberSource(original.id, it.source) }
+        insertTags(original.id, dao.itemTags(link.id))
+        dao.moveShares(link.id, original.id)
+        val title = original.title.ifBlank { link.title }
+        val alternateTitle = link.title.takeIf { value ->
+            value.isNotBlank() && value != title && dao.sources(original.id).none { it.source.title == value || it.source.url == value }
+        }
+        // Preserve a manually renamed link in the notes, without attributing the edit to a source app.
+        val description = listOfNotNull(original.description, alternateTitle, link.description)
+            .filter(String::isNotBlank).distinct().joinToString("\n\n")
+        dao.updateItem(original.copy(title = title, description = description,
+            dateAdded = minOf(original.dateAdded, link.dateAdded), inbox = original.inbox || link.inbox))
+        dao.remove(link.id)
+    }
+
+    private fun insertTags(id: Long, names: Collection<String>) {
+        dao.insertTags(normalizeTags(names).map { TagRow(id, it) })
+    }
+
+    private fun normalizeTags(names: Collection<String>) = names.map { it.trim().lowercase(Locale.ROOT) }.filter(String::isNotEmpty).toSet()
+
+    private fun TagDomain.table() = when (this) {
+        TagDomain.MANUAL -> "item_tags"
+        TagDomain.AUTOMATIC -> "automatic_tags"
+        TagDomain.BOTH -> "(SELECT itemId,name FROM item_tags UNION ALL SELECT itemId,name FROM automatic_tags)"
+    }
+
+    private fun deleteIfUnreferenced(hash: String) {
+        if (dao.references(hash) == 0) File(blobDirectory, hash).delete()
+    }
+
+    /** Publish the immutable blob before committing its reference. Failed commits undo new files. */
+    private fun <T> withBlob(input: InputStream, expectedMime: String?, action: (String, String) -> T): T {
+        var staged: File? = null
+        try {
+            val hash = input.use { stream ->
+                database.openHelper.writableDatabase // Recover abandoned files before staging this import.
+                if (!blobDirectory.isDirectory && !blobDirectory.mkdirs()) throw IOException("Cannot create media directory")
+                val temp = File.createTempFile("incoming-", ".part", blobDirectory)
+                staged = temp
+                temp.outputStream().use { output ->
+                    val digest = copyAndHash(stream, output)
+                    output.fd.sync()
+                    digest
+                }
+            }
+            val temp = requireNotNull(staged)
+            val mime = detectMediaType(temp)
+            require(expectedMime == null || expectedMime == mime) { "Rendered file type does not match" }
+            val blob = File(blobDirectory, hash)
+            val isNew = !blob.isFile
+            if (isNew && !temp.renameTo(blob)) throw IOException("Cannot store media")
+            try {
+                if (isNew) syncDirectory(blobDirectory)
+                return database.runInTransaction<T> { action(hash, mime) }
+            } catch (failure: Exception) {
+                if (isNew) deleteIfUnreferenced(hash)
+                throw failure
+            }
+        } finally {
+            staged?.delete()
+        }
+    }
+}

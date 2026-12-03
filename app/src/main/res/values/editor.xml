@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_heading">Remix</string>
+    <string name="editor_save">Save remix</string>
+    <string name="editor_source_preview">Remix preview</string>
+    <string name="editor_crop">Crop</string>
+    <string name="editor_caption">Caption</string>
+    <string name="editor_rotate">Rotate 90°</string>
+    <string name="editor_full">Full frame</string>
+    <string name="editor_square">Square</string>
+    <string name="editor_wide">Wide</string>
+    <string name="editor_horizontal">Horizontal crop</string>
+    <string name="editor_vertical">Vertical crop</string>
+    <string name="editor_position">Caption position</string>
+    <string name="editor_top">Top</string>
+    <string name="editor_bottom">Bottom</string>
+    <string name="editor_caption_count">%1$d / %2$d</string>
+    <string name="editor_invalid_recipe">This remix uses an unreadable edit recipe.</string>
+    <string name="editor_unavailable">This file cannot be edited on this device.</string>
+    <string name="editor_save_error">Could not save this remix. Your edits are still here.</string>
+    <string name="editor_export">Share a file</string>
+    <string name="editor_original">Original</string>
+    <string name="editor_original_hint">Keep the original file and its metadata.</string>
+    <string name="editor_messaging">Messaging</string>
+    <string name="editor_messaging_hint">Up to 1 MB and 1280 px. Transparent images use PNG.</string>
+    <string name="editor_custom">Choose format</string>
+    <string name="editor_custom_hint">Choose a format and a maximum size for this copy.</string>
+    <string name="editor_format">File format</string>
+    <string name="editor_format_jpeg" translatable="false">JPEG</string>
+    <string name="editor_format_png" translatable="false">PNG</string>
+    <string name="editor_format_webp" translatable="false">WebP</string>
+    <string name="editor_edge">Longest side</string>
+    <string name="editor_quality">Quality</string>
+    <string name="editor_pixels">%1$d px</string>
+    <string name="editor_quality_value">%1$d%%</string>
+    <string name="editor_jpeg_background">JPEG uses a white background for transparent areas.</string>
+    <string name="editor_file_summary">%1$s · %2$s</string>
+    <string name="editor_ready_preview">File to share</string>
+    <string name="editor_output_details">%1$s · %2$d × %3$d</string>
+    <string name="editor_output_unavailable">Could not prepare the file. Try another format or size.</string>
+    <string name="editor_share_action">Choose app</string>
+    <string name="editor_only_original">Share the original to keep all frames and file details.</string>
+    <string name="editor_back">Go back</string>
+    <string name="editor_loading">Preparing preview</string>
+    <string name="editor_crop_range">%1$d–%2$d%%</string>
+    <string name="editor_source_info">Source · %1$s · %2$d × %3$d</string>
+</resources>

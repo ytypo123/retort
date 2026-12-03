@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">Reaction Drawer</string>
+    <color name="launcher_graphite">#1A2029</color>
+</resources>

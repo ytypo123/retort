@@ -1,0 +1,154 @@
+package app.reactiondrawer.data
+
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.DatabaseView
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.Relation
+import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.sqlite.db.SupportSQLiteQuery
+import java.io.File
+
+data class Source(val title: String = "", val text: String = "", val url: String = "", val app: String = "")
+
+data class Item(
+    val id: Long,
+    val title: String,
+    val description: String,
+    val dateAdded: Long,
+    val inbox: Boolean,
+    val tags: List<String>,
+    val sources: List<Source>,
+    val file: File?,
+    val mime: String?,
+    val parentId: Long?,
+    val recipe: String?,
+    val shareCount: Int,
+    val lastShared: Long?,
+    val automaticTags: List<String>,
+    val remixCount: Int
+)
+
+enum class ImportDisposition { ADDED, MATCHED, ATTACHED }
+data class ImportDecision(val id: Long, val disposition: ImportDisposition)
+
+enum class Sort { ADDED, LAST_SHARED, SHARE_COUNT }
+enum class TagDomain { BOTH, MANUAL, AUTOMATIC }
+
+@Entity(
+    tableName = "items",
+    foreignKeys = [ForeignKey(entity = ItemRow::class, parentColumns = ["id"], childColumns = ["parentId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("parentId"), Index("hash"), Index("dateAdded"), Index("inbox")]
+)
+internal data class ItemRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val description: String = "",
+    val dateAdded: Long,
+    val inbox: Boolean = true,
+    val hash: String? = null,
+    val mime: String? = null,
+    val parentId: Long? = null,
+    val recipe: String? = null
+)
+
+@Entity(
+    tableName = "sources",
+    foreignKeys = [ForeignKey(entity = ItemRow::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("itemId"), Index("url")]
+)
+internal data class SourceRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val itemId: Long,
+    @Embedded val source: Source
+)
+
+@Entity(
+    tableName = "item_tags",
+    primaryKeys = ["itemId", "name"],
+    foreignKeys = [ForeignKey(entity = ItemRow::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("name")]
+)
+internal data class TagRow(val itemId: Long, val name: String)
+
+@Entity(
+    tableName = "share_events",
+    foreignKeys = [ForeignKey(entity = ItemRow::class, parentColumns = ["id"], childColumns = ["itemId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("itemId")]
+)
+internal data class ShareEvent(@PrimaryKey val token: String, val itemId: Long, val sharedAt: Long)
+
+// The view derives searchable file facts from the same metadata used to display an item.
+// Split the authority from scheme, path, query, and fragment; never fetch the source URL.
+@DatabaseView(
+    viewName = "automatic_tags",
+    value = """SELECT id AS itemId, 'kind:' || CASE
+      WHEN parentId IS NOT NULL THEN 'remix'
+      WHEN hash IS NOT NULL THEN 'original'
+      WHEN EXISTS (SELECT 1 FROM sources s WHERE s.itemId = items.id AND s.url != '') THEN 'link'
+      ELSE 'note' END AS name FROM items
+    UNION SELECT id AS itemId, 'format:' || lower(substr(mime, instr(mime, '/') + 1)) AS name
+      FROM items WHERE mime IS NOT NULL
+    UNION SELECT id AS itemId, 'type:' || lower(substr(mime, 1, instr(mime, '/') - 1)) AS name
+      FROM items WHERE mime IS NOT NULL
+    UNION SELECT itemId, 'source:' || lower(substr(rest, 1, instr(rest || '/', '/') - 1)) AS name
+      FROM (SELECT itemId, replace(replace(substr(url, instr(url, '://') + 3), '?','/'),'#','/') AS rest
+        FROM sources WHERE lower(url) LIKE 'https://%' OR lower(url) LIKE 'http://%')
+      WHERE rest != '' AND rest NOT LIKE '/%'"""
+)
+internal data class FileFact(val itemId: Long, val name: String)
+
+internal data class ItemResult(
+    @Embedded val row: ItemRow,
+    val shareCount: Int,
+    val lastShared: Long?,
+    val remixCount: Int,
+    @Relation(parentColumn = "id", entityColumn = "itemId", entity = TagRow::class, projection = ["name"])
+    val tags: List<String>,
+    @Relation(parentColumn = "id", entityColumn = "itemId") val sources: List<SourceRow>
+)
+
+@Dao
+internal interface CatalogDao {
+    @Insert fun insertItem(item: ItemRow): Long
+    @Update fun updateItem(item: ItemRow)
+    @Insert fun insertSource(source: SourceRow)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertTags(tags: List<TagRow>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertShare(share: ShareEvent)
+    @Query("SELECT * FROM items WHERE id = :id") fun item(id: Long): ItemRow?
+    @Query("SELECT * FROM items WHERE hash = :hash AND parentId IS NULL ORDER BY id LIMIT 1")
+    fun original(hash: String): ItemRow?
+    @Query("""SELECT items.* FROM items JOIN sources ON sources.itemId = items.id
+              WHERE sources.url = :url AND items.parentId IS NULL
+              ORDER BY items.hash IS NULL DESC, items.id LIMIT 1""")
+    fun byUrl(url: String): ItemRow?
+    @Query("SELECT * FROM sources WHERE itemId = :id ORDER BY id") fun sources(id: Long): List<SourceRow>
+    @Query("SELECT name FROM item_tags WHERE itemId = :id") fun itemTags(id: Long): List<String>
+    @Query("DELETE FROM item_tags WHERE itemId = :id") fun clearTags(id: Long)
+    @Query("UPDATE items SET inbox = 0 WHERE id IN (:ids)") fun review(ids: List<Long>)
+    @Query("UPDATE share_events SET itemId = :toId WHERE itemId = :fromId") fun moveShares(fromId: Long, toId: Long)
+    @Query("SELECT DISTINCT hash FROM items WHERE hash IS NOT NULL AND (id = :id OR parentId = :id)")
+    fun deletionHashes(id: Long): List<String>
+    @Query("SELECT count(*) FROM items WHERE parentId = :id") fun remixCount(id: Long): Int
+    @Query("DELETE FROM items WHERE id = :id") fun remove(id: Long)
+    @Query("SELECT COUNT(*) FROM items WHERE hash = :hash") fun references(hash: String): Int
+    @Transaction @RawQuery fun search(query: SupportSQLiteQuery): List<ItemResult>
+    @RawQuery fun tagNames(query: SupportSQLiteQuery): List<String>
+    @Query("SELECT * FROM automatic_tags WHERE itemId IN (:ids)") fun facts(ids: List<Long>): List<FileFact>
+}
+
+@Database(entities = [ItemRow::class, SourceRow::class, TagRow::class, ShareEvent::class],
+    views = [FileFact::class], version = 1, exportSchema = true)
+internal abstract class DrawerDatabase : RoomDatabase() {
+    abstract fun catalog(): CatalogDao
+}
