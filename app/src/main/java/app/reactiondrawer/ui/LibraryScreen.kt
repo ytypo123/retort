@@ -358,16 +358,15 @@ private fun LibraryTile(item: Item, selecting: Boolean, checked: Boolean, onClic
                     border = androidx.compose.foundation.BorderStroke(1.dp, frame)) {
                     if (checked) Mark(Glyph.Check, modifier = Modifier.padding(3.dp), tint = MaterialTheme.colorScheme.onPrimary)
                 }
-            } else if (item.parentId != null) {
-                Surface(Modifier.align(Alignment.BottomStart).padding(3.dp), shape = RoundedCornerShape(2.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer) {
-                    Text(stringResource(R.string.lib_remix), Modifier.padding(horizontal = 4.dp),
-                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                }
             }
         }
         Column(Modifier.padding(start = 6.dp, end = 5.dp, top = 2.dp, bottom = 5.dp)) {
-            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (item.parentId != null) {
+                    Mark(Glyph.Edit, stringResource(R.string.lib_remix), Modifier.size(13.dp), tint = MaterialTheme.colorScheme.tertiary)
+                }
+            }
             val firstTag = item.tags.firstOrNull()
             val format = item.mime?.substringAfter('/')?.uppercase(java.util.Locale.ROOT)
             val fallback = if (item.file == null) stringResource(R.string.lib_link) else stringResource(R.string.lib_file)
