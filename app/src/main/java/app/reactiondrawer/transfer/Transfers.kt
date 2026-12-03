@@ -236,6 +236,9 @@ object Transfers {
         val token = UUID.randomUUID().toString()
         val callback = Intent(context, ShareChosenReceiver::class.java).apply {
             action = ShareChosenReceiver.ACTION
+            // A chooser selection comes directly from a tap. Ordinary background broadcasts
+            // can wait behind boot-time work for minutes before updating the library.
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             data = Uri.Builder().scheme("reactiondrawer").authority("share").appendPath(id.toString())
                 .appendPath(token).build()
         }
