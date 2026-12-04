@@ -466,7 +466,7 @@ internal fun LibraryScreen(
                         if (items.isEmpty()) {
                             when {
                                 filtered -> EmptyPanel(Glyph.Search, stringResource(R.string.lib_empty_search), stringResource(R.string.lib_empty_search_body),
-                                    stringResource(R.string.lib_search_off), ::resetSearch)
+                                    stringResource(R.string.lib_search_off), onAction = ::resetSearch)
                                 exampleView -> EmptyPanel(
                                     Glyph.Folder, stringResource(R.string.org_empty_example),
                                     stringResource(R.string.org_empty_example_help, EXAMPLE_LIBRARY_TAG),
@@ -483,9 +483,9 @@ internal fun LibraryScreen(
                                     if (collectionTab) collectionId = null else libraryViews = true
                                 }
                                 inbox -> EmptyPanel(Glyph.Inbox, stringResource(R.string.lib_empty_inbox), stringResource(R.string.lib_empty_inbox_body),
-                                    stringResource(R.string.lib_import_media), onImport)
+                                    stringResource(R.string.lib_import_media), onAction = onImport)
                                 else -> EmptyPanel(Glyph.Drawer, stringResource(R.string.lib_empty), stringResource(R.string.lib_empty_body),
-                                    stringResource(R.string.lib_import_media), onImport)
+                                    stringResource(R.string.lib_import_media), onAction = onImport)
                             }
                         } else {
                             LazyVerticalGrid(
