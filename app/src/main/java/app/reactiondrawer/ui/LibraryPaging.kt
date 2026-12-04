@@ -32,8 +32,9 @@ internal fun rememberBrowseResults(
 ): State<BrowseResults> {
     val active by rememberUpdatedState(browsing)
     val attempt by rememberUpdatedState(retry)
-    return produceState(BrowseResults(), library, query, revision, refreshKey) {
-        value = BrowseResults()
+    val results = remember(library, query) { mutableStateOf(BrowseResults()) }
+    LaunchedEffect(library, query, revision, refreshKey) {
+        results.value = BrowseResults()
         if (query.text.isNotEmpty()) delay(120)
         var offset = 0
         while (true) {
@@ -41,7 +42,7 @@ internal fun rememberBrowseResults(
             snapshotFlow {
                 active && (offset == 0 || (grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) >= offset - 10)
             }.first { it }
-            value = value.copy(loading = true, failed = false)
+            results.value = results.value.copy(loading = true, failed = false)
             val result = try {
                 withContext(Dispatchers.IO) {
                     library.searchPage(query.text, query.include, query.exclude, query.inbox, query.sort,
@@ -52,14 +53,15 @@ internal fun rememberBrowseResults(
                 throw cancelled
             } catch (_: Exception) {
                 val failedAttempt = attempt
-                value = value.copy(loading = false, failed = true)
+                results.value = results.value.copy(loading = false, failed = true)
                 snapshotFlow { attempt }.first { it != failedAttempt }
                 continue
             }
-            val rows = if (offset == 0) result.items else value.items + result.items
-            value = BrowseResults(items = rows, total = result.total, loading = false)
+            val rows = if (offset == 0) result.items else results.value.items + result.items
+            results.value = BrowseResults(items = rows, total = result.total, loading = false)
             offset += result.items.size
             if (result.items.isEmpty() || offset >= result.total) break
         }
     }
+    return results
 }
