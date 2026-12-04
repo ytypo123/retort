@@ -7,6 +7,13 @@
     <string name="editor_caption">Caption</string>
     <string name="editor_rotate">Rotate 90°</string>
     <string name="editor_full">Full frame</string>
+    <string name="editor_adjust_crop">Adjust crop edges</string>
+    <string name="editor_apply_crop">Apply crop</string>
+    <string name="editor_crop_left">Left edge</string>
+    <string name="editor_crop_top">Top edge</string>
+    <string name="editor_crop_right">Right edge</string>
+    <string name="editor_crop_bottom">Bottom edge</string>
+    <string name="editor_crop_percent">%1$s · %2$d%%</string>
     <string name="editor_square">Square</string>
     <string name="editor_wide">Wide</string>
     <string name="editor_horizontal">Horizontal crop</string>

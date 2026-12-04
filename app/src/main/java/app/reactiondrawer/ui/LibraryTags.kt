@@ -59,7 +59,7 @@ internal fun TagEntry(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tags.forEach { tag ->
                 InputChip(selected = true, onClick = { onTags(tags - tag) }, label = { Text(tag, style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)) },
-                    shape = MaterialTheme.shapes.extraSmall,
+                    shape = MaterialTheme.shapes.extraSmall, colors = selectedTagColors(),
                     trailingIcon = { Mark(Glyph.Close, stringResource(R.string.lib_remove_tag, tag), Modifier.size(15.dp)) })
             }
         }

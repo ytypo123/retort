@@ -540,7 +540,9 @@ internal fun LibraryScreen(
             val ids = selectedIds.toSet()
             deleteBatch = false
             mutate(R.string.lib_removed, true) { store.removeAll(ids) }
-        }) { Text(stringResource(R.string.lib_remove_item)) } })
+        }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+            Text(stringResource(R.string.lib_remove_item))
+        } })
 
     when (collectionDialog) {
         "rule" -> activeCollection?.let { collection ->
@@ -582,7 +584,9 @@ internal fun LibraryScreen(
                 confirmButton = { TextButton(onClick = {
                     collectionDialog = null
                     mutate(R.string.lib_removed, after = { collectionId = null; resetSearch() }) { store.deleteCollection(collection.id) }
-                }) { Text(stringResource(R.string.org_delete)) } })
+                }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                    Text(stringResource(R.string.org_delete))
+                } })
         }
     }
     if (indexDialog) IndexDialog(indexProgress, indexing, { indexDialog = false }, onIndex)
@@ -617,7 +621,8 @@ internal fun LibraryScreen(
 
 @Composable
 private fun ActiveFilter(text: String, onClear: () -> Unit) {
-    InputChip(selected = true, onClick = onClear, label = { Text(text) }, trailingIcon = { Mark(Glyph.Close, stringResource(R.string.lib_clear), Modifier.size(14.dp)) })
+    InputChip(selected = true, onClick = onClear, label = { Text(text) }, colors = selectedTagColors(),
+        trailingIcon = { Mark(Glyph.Close, stringResource(R.string.lib_clear), Modifier.size(14.dp)) })
 }
 
 @Composable

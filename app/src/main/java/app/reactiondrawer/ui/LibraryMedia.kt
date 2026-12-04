@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package app.reactiondrawer.ui
 
 import android.graphics.Bitmap
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -185,17 +187,20 @@ internal fun FullMedia(item: Item, onClose: () -> Unit) {
                     zoom = (zoom * scale).coerceIn(1f, 6f)
                     offset = if (zoom == 1f) androidx.compose.ui.geometry.Offset.Zero else offset + pan
                 }
-                Box(Modifier.fillMaxSize().transformable(gestures)) {
-                    MediaPreview(item, Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = zoom; scaleY = zoom; translationX = offset.x; translationY = offset.y
-                    }, edge = 2048, playing = playing, restart = restart)
-                }
-                if (animated) Row(Modifier.align(Alignment.BottomCenter).padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { playing = !playing }) {
-                        Text(stringResource(if (playing) R.string.daily_pause else R.string.daily_play))
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth().weight(1f).clipToBounds().transformable(gestures)) {
+                        MediaPreview(item, Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = zoom; scaleY = zoom; translationX = offset.x; translationY = offset.y
+                        }, edge = 2048, playing = playing, restart = restart)
                     }
-                    FilledTonalButton(onClick = { restart++; playing = true }) { Text(stringResource(R.string.daily_restart)) }
+                    if (animated) PlaybackPanel {
+                        PlaybackActions {
+                            Button(onClick = { playing = !playing }) {
+                                Text(stringResource(if (playing) R.string.daily_pause else R.string.daily_play))
+                            }
+                            OutlinedButton(onClick = { restart++; playing = true }) { Text(stringResource(R.string.daily_restart)) }
+                        }
+                    }
                 }
             }
             FilledIconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
@@ -217,10 +222,6 @@ private fun VideoPlayback(item: Item) {
     var seeking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val videoPath = item.file?.path ?: return
-    DisposableEffect(view) {
-        val video = view
-        onDispose { video?.stopPlayback() }
-    }
     LaunchedEffect(player, muted, repeat) {
         player?.setVolume(if (muted) 0f else 1f, if (muted) 0f else 1f)
         player?.isLooping = repeat
@@ -243,9 +244,10 @@ private fun VideoPlayback(item: Item) {
             setOnCompletionListener { playing = false }
             setOnErrorListener { _, _, _ -> failed = true; player = null; true }
             setVideoPath(videoPath)
-        } }, modifier = Modifier.fillMaxWidth().weight(1f))
-        if (failed) Text(stringResource(R.string.lib_unavailable), Modifier.padding(16.dp))
-        else Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(10.dp)) {
+        } }, modifier = Modifier.fillMaxWidth().weight(1f),
+            onRelease = { it.stopPlayback() })
+        if (failed) PlaybackPanel { Text(stringResource(R.string.lib_unavailable)) }
+        else PlaybackPanel {
             val seek = stringResource(R.string.daily_seek)
             Slider(position.coerceIn(0f, duration.coerceAtLeast(1f)), {
                 seeking = true
@@ -254,18 +256,49 @@ private fun VideoPlayback(item: Item) {
                 view?.seekTo(position.toInt())
                 seeking = false
             }, modifier = Modifier.semantics { contentDescription = seek })
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = {
-                    val video = view ?: return@TextButton
+            PlaybackActions {
+                Button(onClick = {
+                    val video = view ?: return@Button
                     if (playing) video.pause() else {
                         if (duration > 0 && position >= duration - 250) video.seekTo(0)
                         video.start()
                     }
                     playing = !playing
                 }, enabled = player != null) { Text(stringResource(if (playing) R.string.daily_pause else R.string.daily_play)) }
-                FilterChip(muted, { muted = !muted }, { Text(stringResource(R.string.daily_mute)) })
-                FilterChip(repeat, { repeat = !repeat }, { Text(stringResource(R.string.daily_loop)) })
+                PlaybackToggle(muted, { muted = !muted }, R.string.daily_mute)
+                PlaybackToggle(repeat, { repeat = !repeat }, R.string.daily_loop)
             }
         }
     }
+}
+
+@Composable
+private fun PlaybackPanel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun PlaybackActions(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically), content = content)
+}
+
+@Composable
+private fun PlaybackToggle(selected: Boolean, onClick: () -> Unit, label: Int) {
+    val scheme = MaterialTheme.colorScheme
+    FilterChip(selected = selected, onClick = onClick, label = { Text(stringResource(label)) },
+        leadingIcon = if (selected) ({ Mark(Glyph.Check, modifier = Modifier.size(16.dp)) }) else null,
+        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected,
+            borderColor = scheme.outline, selectedBorderColor = scheme.primary),
+        colors = FilterChipDefaults.filterChipColors(
+            labelColor = scheme.onSurface,
+            selectedContainerColor = scheme.primaryContainer,
+            selectedLabelColor = scheme.onPrimaryContainer,
+            selectedLeadingIconColor = scheme.onPrimaryContainer
+        ))
 }

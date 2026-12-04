@@ -4,10 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,7 +33,7 @@ private val catalogColors = darkColorScheme(
     surfaceContainerLowest = Color(0xFF0C0E12), surfaceContainerLow = Color(0xFF15191F),
     surfaceContainer = Color(0xFF1B2027), surfaceContainerHigh = Color(0xFF222832),
     surfaceContainerHighest = Color(0xFF272D37),
-    surfaceVariant = Color(0xFF222832), onSurfaceVariant = Color(0xFFAEB9C7),
+    surfaceVariant = Color(0xFF222832), onSurfaceVariant = Color(0xFFBCC7D6),
     outline = Color(0xFF697788), outlineVariant = Color(0xFF343C47), surfaceTint = Color(0xFF9ABDFF)
 )
 
@@ -42,10 +44,18 @@ fun DrawerTheme(content: @Composable () -> Unit) {
         shapes = Shapes(
             extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(3.dp),
             medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(5.dp), extraLarge = RoundedCornerShape(6.dp)
-        ),
-        content = content
-    )
+        )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides catalogColors.onBackground, content = content)
+    }
 }
+
+@Composable
+internal fun selectedTagColors() = InputChipDefaults.inputChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+)
 
 // Namespace colors make a mixed tag list easier to scan; the tag text also identifies each source.
 @Composable

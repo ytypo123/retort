@@ -9,10 +9,10 @@ Retort is a free, offline Android library for reaction images, GIFs, videos, and
 Use Android 9 (API 28) or later. Under **Assets** on the release page, choose the smaller `arm64-v8a` APK for a phone that supports 64-bit ARM apps, or choose the `universal` APK if you are unsure. Open the downloaded APK on your device. If Android prompts you, allow the app opening the APK to install it.
 
 ```sh
-adb install -r Retort-0.5.5-universal.apk
+adb install -r Retort-0.5.6-universal.apk
 ```
 
-Install either compatible signed APK over v0.5.4 to keep your library. To move to another phone or switch between development and release builds, [save a backup and restore it](#back-up-or-move-phones). Uninstalling clears the app’s private library. English is the default. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
+Install either compatible signed APK over v0.5.5 to keep your library. To move to another phone or switch between development and release builds, [save a backup and restore it](#back-up-or-move-phones). Uninstalling clears the app’s private library. English is the default. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
 
 To follow GitHub releases from your phone, add `https://github.com/ytypo123/retort` in [Obtainium](https://github.com/ImranR98/Obtainium). Use the APK filter to match `arm64-v8a` or `universal`, depending on which APK you want to install.
 
@@ -29,7 +29,7 @@ To try the optional sample pack, open **Navigation menu → Library views → Ex
 1. **Import.** Choose **Import** and select local photos, videos, or files. Choose **Import → Import folder** to preview and import the media in an Android document folder, with an option to include subfolders. You can also share attachments, a link, or text to Retort from another app. The library keeps its own copy. A photo or video can be removed from the phone’s gallery after a successful import.
 2. **Review.** Open **Inbox** from the navigation drawer, pick an item, and choose **Edit details**. Add a title, a multiline description, and tags such as `reaction:disbelief` or `character:fry`. Long-press a tile to tag or review several items together. **Mark reviewed** takes them out of the Inbox and keeps them in Library.
 3. **Find.** Search titles, descriptions, source context, and tags. In **Search filters**, include or exclude a tag, choose the tag sources to search, or sort by date added, last shared, or times shared. **My tags** are editable. **Automatic tags** come from file and source metadata, such as `format:gif`, `kind:remix`, or `source:reddit.com`. Text and descriptions remain searchable in each mode.
-4. **Remix.** Open a still image and select **Remix**. Drag the corners to crop, drag inside the frame to reposition it, or use an aspect preset. Rotate or add a caption and save. The saved remix opens automatically. **Versions** shows related media. Deleting an original keeps the rendered versions. Future edits of those versions start from their rendered images.
+4. **Remix.** Open a still image and select **Remix**. Drag the corners to crop, drag inside the frame to reposition it, or use an aspect preset. **Adjust crop edges** gives you labeled sliders for precise changes. Rotate or add a caption and save. The saved remix opens automatically. **Versions** shows related media. Deleting an original keeps the rendered versions. Future edits of those versions start from their rendered images.
 5. **Share.** Tap **Share** to open the Android share sheet with the original file or saved text. Tap **Convert & share** for a **Messaging** still copy up to 1,000,000 bytes and 1280 pixels on the longest edge, or choose a custom JPEG, PNG, or WebP. Messaging uses PNG for images with transparent pixels and JPEG for opaque images. Preview the encoded size before choosing an app. The selected messaging app and carrier may apply their own limits. Links and text notes can also be shared.
 
 A duplicate import compares the SHA-256 of the entire file. Identical bytes share one original and accumulate distinct supplied sources. Visually similar crops, recompressions, and screenshots count as separate images. A shared Reddit link can include the post title or caption if the sender includes it. If the sender provides only a URL, it becomes a link item. Use **Attach media** later. No page scraping or remote lookup takes place.
@@ -42,7 +42,7 @@ Open the hamburger menu for Library, Inbox, Collections, Duplicates, Backup and 
 
 Long-press a gallery item and choose **More options → Delete selected items** from the selection bar. Unselected remixes remain. The tile menu and details provide sharing, collection membership, and file information. For new imports, File info lists original filenames and lets you copy them and the SHA-256. Search with `filename:example` to match known filenames directly. Search with `sha256:` followed by the full file hash, or paste the hash into **Duplicates → Find by SHA-256**. A source picker may omit the filename.
 
-Open the full-screen video viewer for play, pause, seek, mute, and loop. GIF and animated WebP have pause and restart controls. Animation playback follows Android’s decoder behavior when resumed.
+Open the full-screen video viewer for play, pause, seek, mute, and loop. GIF and animated WebP have pause and restart controls. Playback controls sit below the media and wrap when the text is large. Animation playback follows Android’s decoder behavior when resumed.
 
 Open **Navigation menu → Library views** to switch between **All media**, **Example**, and your saved searches. Use **Back to All media** to return from a view. **Example** shows items tagged `library:retort-test`, including your own items if you apply the tag. To create a view such as Normie or Weeb, set your filters in **All media** and use **More options → Save search as collection**. Searches and extra filters stay inside the selected view. An item can match multiple views while occupying one place in the library.
 
@@ -74,7 +74,7 @@ A ZIP can contain up to 200 items and 512 MiB of media. The format also caps met
 
 Open **Navigation menu → Backup and restore → Save backup**, then choose a destination in the system file picker. On the other phone, install Retort and choose **Restore backup**. Restoring replaces the contents of that library after confirmation. Back up the destination first if you want to keep its current contents.
 
-A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. Version 0.5.5 uses the same library database and backup format as v0.5.4. Backups include originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store your backup somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before replacing the library. Allow extra free space for a temporary copy of the archive and its expanded media.
+A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. Version 0.5.6 uses the same library database and backup format as v0.5.5. Backups include originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store your backup somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before replacing the library. Allow extra free space for a temporary copy of the archive and its expanded media.
 
 ## Build and test
 
