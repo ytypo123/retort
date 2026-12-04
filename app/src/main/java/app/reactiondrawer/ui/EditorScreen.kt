@@ -419,5 +419,5 @@ private fun CropAdjustments(initial: EditRecipe, onDismiss: () -> Unit, onApply:
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.lib_cancel)) } },
-        confirmButton = { TextButton(onClick = { onApply(crop) }) { Text(stringResource(R.string.lib_apply)) } })
+        confirmButton = { TextButton(onClick = { onApply(crop) }) { Text(stringResource(R.string.editor_apply_crop)) } })
 }

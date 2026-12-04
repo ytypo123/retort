@@ -8,6 +8,7 @@
     <string name="editor_rotate">旋转 90°</string>
     <string name="editor_full">完整画面</string>
     <string name="editor_adjust_crop">调整裁剪边缘</string>
+    <string name="editor_apply_crop">应用裁剪</string>
     <string name="editor_crop_left">左边缘</string>
     <string name="editor_crop_top">上边缘</string>
     <string name="editor_crop_right">右边缘</string>
