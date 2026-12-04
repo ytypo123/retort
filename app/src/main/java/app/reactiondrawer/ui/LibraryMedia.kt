@@ -222,10 +222,6 @@ private fun VideoPlayback(item: Item) {
     var seeking by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val videoPath = item.file?.path ?: return
-    DisposableEffect(view) {
-        val video = view
-        onDispose { video?.stopPlayback() }
-    }
     LaunchedEffect(player, muted, repeat) {
         player?.setVolume(if (muted) 0f else 1f, if (muted) 0f else 1f)
         player?.isLooping = repeat
@@ -248,7 +244,8 @@ private fun VideoPlayback(item: Item) {
             setOnCompletionListener { playing = false }
             setOnErrorListener { _, _, _ -> failed = true; player = null; true }
             setVideoPath(videoPath)
-        } }, modifier = Modifier.fillMaxWidth().weight(1f))
+        } }, modifier = Modifier.fillMaxWidth().weight(1f),
+            onRelease = { it.stopPlayback() })
         if (failed) PlaybackPanel { Text(stringResource(R.string.lib_unavailable)) }
         else PlaybackPanel {
             val seek = stringResource(R.string.daily_seek)
