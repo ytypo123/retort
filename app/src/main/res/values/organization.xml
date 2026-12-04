@@ -19,7 +19,7 @@
     <string name="org_empty_collection_help">Add items to a manual collection or update the tags that match a smart collection.</string>
     <string name="org_image_text">Image text</string>
     <string name="org_image_text_off">Include image text</string>
-    <string name="org_index_help">Reaction Drawer reads Latin-script text in still images on this device. New imports are checked automatically. Use the button below to include older images.</string>
+    <string name="org_index_help">Retort reads Latin-script text in still images on this device. New imports are checked automatically. Use the button below to include older images.</string>
     <string name="org_index_count">%1$d of %2$d image files checked</string>
     <string name="org_index_now">Index pending images</string>
     <string name="org_index_failed">Could not index images. Try again.</string>

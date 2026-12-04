@@ -21,7 +21,7 @@
     <string name="share_failed">Could not open the file or share sheet. Try again.</string>
     <string name="import_failed">Could not read the shared content. Try choosing it again.</string>
     <string name="backup_failed">Could not write the backup. Check available space and choose a writable destination.</string>
-    <string name="restore_failed">Could not restore the library. Check that the file is a complete Reaction Drawer backup and that your device has enough free space.</string>
+    <string name="restore_failed">Could not restore the library. Check that the file is a complete Retort backup and that your device has enough free space.</string>
     <string name="import_added">%d added</string>
     <string name="import_matched">%d already in library</string>
     <string name="import_attached">%d attached</string>

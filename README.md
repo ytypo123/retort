@@ -1,20 +1,20 @@
-# Reaction Drawer
+# Retort
 
-Reaction Drawer is a free, offline Android library for reaction images, GIFs, videos, and the links you save them from. The dark thumbnail browser keeps search, tag filters, and Inbox review within reach. Each item has its own description, tags, source history, and share history. Version 0.4 uses Kotlin, Jetpack Compose, and a local Room/SQLite database. The application ID is `app.reactiondrawer`.
+Retort is a free, offline Android library for reaction images, GIFs, videos, and the links you save them from. The dark thumbnail browser keeps search, tag filters, and Inbox review within reach. Each item has its own description, tags, source history, and share history. Version 0.4 uses Kotlin, Jetpack Compose, and a local Room/SQLite database. The application ID is `app.reactiondrawer`.
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **ReactionDrawer-0.4.2.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Open the signed **Retort-0.4.3.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r ReactionDrawer-0.4.2.apk
+adb install -r Retort-0.4.3.apk
 ```
 
-For in-place updates, install a newer APK signed with the same key. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
+Retort was previously named Reaction Drawer. Install the signed APK over your existing copy to keep your library. The application ID and backup format still support upgrades from Reaction Drawer. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
 
 ## Use your drawer
 
-1. **Import.** Choose **Import** and select local photos, videos, or files. Choose **Import → Import folder** to preview and import the media in an Android document folder, with an option to include subfolders. You can also share attachments, a link, or text to Reaction Drawer from another app. The library keeps its own copy. A photo or video can be removed from the phone’s gallery after a successful import.
+1. **Import.** Choose **Import** and select local photos, videos, or files. Choose **Import → Import folder** to preview and import the media in an Android document folder, with an option to include subfolders. You can also share attachments, a link, or text to Retort from another app. The library keeps its own copy. A photo or video can be removed from the phone’s gallery after a successful import.
 2. **Review.** Open **Inbox** from the navigation drawer, pick an item, and choose **Edit details**. Add a title, a multiline description, and tags such as `reaction:disbelief` or `character:fry`. Long-press a tile to tag or review several items together. **Mark reviewed** takes them out of the Inbox and keeps them in Library.
 3. **Find.** Search titles, descriptions, source context, and tags. In **Search filters**, include or exclude a tag, choose the tag sources to search, or sort by date added, last shared, or times shared. **My tags** are editable. **Automatic tags** come from file and source metadata, such as `format:gif`, `kind:remix`, or `source:reddit.com`. Text and descriptions remain searchable in each mode.
 4. **Remix.** Open a still image and select **Remix**. Drag the corners to crop, drag inside the frame to reposition it, or use an aspect preset. Rotate or add a caption and save. The saved remix opens automatically. **Versions** shows related media. Deleting an original keeps the rendered versions. Future edits of those versions start from their rendered images.
@@ -38,7 +38,7 @@ Open the full-screen video viewer for play, pause, seek, mute, and loop. GIF and
 - **Smart collections.** Set a query, tag filters, image text, or sort, then choose **More options → Save search as collection**. For example, put `series:*` under **Include tags** and save it as **TV Shows**. Smart collections update as matching media and tags change. Additional filters inside a collection apply to that view.
 - **Image text.** Text recognized in still images is searchable by default. Toggle **Image text** in Search filters. Under **More options → Image text**, you can see index progress and queue files already in your library. New imports are indexed automatically. Indexing runs while the app process is alive and resumes when you reopen it. The bundled engine targets English and common Latin-script captions.
 - **Suggestions.** Available suggestions appear in an item's details. They reuse your existing tags based on words in image text or supplied source context. A blank description can be filled from recognized text or source text. Review, edit, or dismiss suggestions before adding them to your metadata.
-- **Similar images.** Use **Duplicates** in the navigation drawer to scan indexed still images, or choose **Review similar images** on an item with a candidate. Reaction Drawer compares still-image fingerprints, approximate aspect ratios, and recognized captions. Review the pair, group it in a manual collection, or dismiss the match. Similarity can miss variants or flag unrelated images, especially when text recognition misses a caption.
+- **Similar images.** Use **Duplicates** in the navigation drawer to scan indexed still images, or choose **Review similar images** on an item with a candidate. Retort compares still-image fingerprints, approximate aspect ratios, and recognized captions. Review the pair, group it in a manual collection, or dismiss the match. Similarity can miss variants or flag unrelated images, especially when text recognition misses a caption.
 
 A v0.4 APK signed with the release key updates v0.1, v0.2, or v0.3 in place. Android migrates older databases on first use. v0.4 uses the same database and backup format as v0.3 and can restore earlier backups. Version 3 backups include filenames, collection rules, and remix relationships along with the media and library metadata. The image text and thumbnail caches regenerate locally.
 
@@ -58,7 +58,7 @@ A ZIP can contain up to 200 items and 512 MiB of media. The format also caps met
 
 ## Back up or move phones
 
-Open **Navigation menu → Backup and restore → Save backup**, then choose a destination in the system file picker. On the other phone, install Reaction Drawer and choose **Restore backup**. Restoring replaces the contents of that library after confirmation. Back up the destination first if you want to keep its current contents.
+Open **Navigation menu → Backup and restore → Save backup**, then choose a destination in the system file picker. On the other phone, install Retort and choose **Restore backup**. Restoring replaces the contents of that library after confirmation. Back up the destination first if you want to keep its current contents.
 
 A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. It includes originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store it somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before committing the replacement. Allow extra free space for a temporary copy of the archive and its expanded media.
 
@@ -87,8 +87,8 @@ Find the signed APK in `app/build/outputs/apk/release/app-release.apk`. Keep the
 
 ## Scope and privacy
 
-Reaction Drawer requests no Internet or broad photo-library permission. Imports use Android URI grants. Exports hand the receiving app read access to a temporary copy. Android cloud backup is disabled. All core functions work in airplane mode. The app contains no accounts, ads, subscriptions, analytics, or hosted services.
+Retort requests no Internet or broad photo-library permission. Imports use Android URI grants. Exports hand the receiving app read access to a temporary copy. Android cloud backup is disabled. All core functions work in airplane mode. The app contains no accounts, ads, subscriptions, analytics, or hosted services.
 
 Image and video support follows the codecs on the device. Animated GIF/WebP and video share as originals. The still-image editor bounds working resolution to 4 megapixels and 2560 pixels on the longest edge. The messaging preset creates a separate file and preserves the library original. Background folder watching, a starter library, direct peer-to-peer transfer, custom AI endpoints, and online link retrieval are outside this release. The local text recognition engine uses the bundled Tesseract English model. [OCR credits](app/src/main/assets/tessdata/NOTICE). GIF export uses [Square GIF Encoder](https://github.com/square/gifencoder), licensed under Apache 2.0.
 
-This is an independently implemented Android app inspired by Hydrus Network and the OhMyMeme project. It uses its own database and backup format. Existing Hydrus or OhMyMeme backups need a future importer. The original OhMyMeme Android authors include TNTXZ, Adsicmes, RhoPaper, FrZ, and other contributors. Reaction Drawer source is licensed under GPL-3.0. [License](LICENSE) · [OhMyMeme](https://github.com/OhMyMeme/OhMyMeme-Android) · [Hydrus Network](https://github.com/hydrusnetwork/hydrus)
+This is an independently implemented Android app inspired by Hydrus Network and the OhMyMeme project. It uses its own database and backup format. Existing Hydrus or OhMyMeme backups need a future importer. The original OhMyMeme Android authors include TNTXZ, Adsicmes, RhoPaper, FrZ, and other contributors. Retort source is licensed under GPL-3.0. [License](LICENSE) · [OhMyMeme](https://github.com/OhMyMeme/OhMyMeme-Android) · [Hydrus Network](https://github.com/hydrusnetwork/hydrus)

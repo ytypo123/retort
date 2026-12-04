@@ -87,9 +87,9 @@
 
     <string name="lib_remove_item">删除项目</string>
     <string name="lib_remove_title">从媒体库中删除？</string>
-    <string name="lib_remove_message">将删除“%1$s”及其元数据。设备上 Reaction Drawer 之外的文件会保留。</string>
+    <string name="lib_remove_message">将删除“%1$s”及其元数据。设备上 Retort 之外的文件会保留。</string>
     <plurals name="lib_remove_with_remixes">
-        <item quantity="other">将删除“%1$s”、其元数据及 %2$d 个关联的再创作项目。设备上 Reaction Drawer 之外的文件会保留。</item>
+        <item quantity="other">将删除“%1$s”、其元数据及 %2$d 个关联的再创作项目。设备上 Retort 之外的文件会保留。</item>
     </plurals>
     <string name="lib_removed">已删除项目</string>
 </resources>

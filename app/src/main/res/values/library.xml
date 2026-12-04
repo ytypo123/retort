@@ -89,10 +89,10 @@
 
     <string name="lib_remove_item">Delete item</string>
     <string name="lib_remove_title">Delete from your drawer?</string>
-    <string name="lib_remove_message">“%1$s” and its metadata will be deleted. Files outside Reaction Drawer stay on your device.</string>
+    <string name="lib_remove_message">“%1$s” and its metadata will be deleted. Files outside Retort stay on your device.</string>
     <plurals name="lib_remove_with_remixes">
-        <item quantity="one">“%1$s”, its metadata, and %2$d linked remix will be deleted. Files outside Reaction Drawer stay on your device.</item>
-        <item quantity="other">“%1$s”, its metadata, and %2$d linked remixes will be deleted. Files outside Reaction Drawer stay on your device.</item>
+        <item quantity="one">“%1$s”, its metadata, and %2$d linked remix will be deleted. Files outside Retort stay on your device.</item>
+        <item quantity="other">“%1$s”, its metadata, and %2$d linked remixes will be deleted. Files outside Retort stay on your device.</item>
     </plurals>
     <string name="lib_removed">Item deleted</string>
 </resources>

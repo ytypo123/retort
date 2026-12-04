@@ -24,12 +24,12 @@
     <string name="next_transfer_sources">来源链接、文字和应用名称</string>
     <string name="next_transfer_names">原始文件名</string>
     <string name="next_transfer_embed">嵌入 PNG 副本</string>
-    <string name="next_transfer_png_note">Reaction Drawer 可以读取 PNG 中的这些元数据。图片可能保留其他嵌入的元数据。</string>
+    <string name="next_transfer_png_note">Retort 可以读取 PNG 中的这些元数据。图片可能保留其他嵌入的元数据。</string>
     <string name="next_transfer_zip_note">ZIP 包包含媒体文件和 JSON 清单。文件可能保留其他嵌入的元数据。</string>
     <string name="next_transfer_prepare">准备导出</string>
     <string name="next_transfer_review">查看图库导入</string>
     <string name="next_transfer_merge_note">完全相同的文件将收到所选元数据。保留已有标题和描述。</string>
-    <string name="next_transfer_invalid">无法打开此 Reaction Drawer 传输包或带标签的 PNG。</string>
+    <string name="next_transfer_invalid">无法打开此 Retort 传输包或带标签的 PNG。</string>
     <string name="next_transfer_create_failed">无法准备导出。请减少所选项目。</string>
     <string name="next_transfer_save_failed">无法保存导出文件。</string>
     <string name="next_transfer_saved">已保存导出文件</string>

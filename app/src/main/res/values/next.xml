@@ -24,12 +24,12 @@
     <string name="next_transfer_sources">Source links, text and app names</string>
     <string name="next_transfer_names">Original filenames</string>
     <string name="next_transfer_embed">Embed in a PNG copy</string>
-    <string name="next_transfer_png_note">Reaction Drawer can read this metadata in the PNG. The image may retain other embedded metadata.</string>
+    <string name="next_transfer_png_note">Retort can read this metadata in the PNG. The image may retain other embedded metadata.</string>
     <string name="next_transfer_zip_note">The ZIP contains media and a JSON manifest. Files may retain other embedded metadata.</string>
     <string name="next_transfer_prepare">Prepare export</string>
     <string name="next_transfer_review">Review library import</string>
     <string name="next_transfer_merge_note">Exact matches receive the selected metadata. Existing titles and descriptions are kept.</string>
-    <string name="next_transfer_invalid">Could not open this Reaction Drawer transfer or tagged PNG.</string>
+    <string name="next_transfer_invalid">Could not open this Retort transfer or tagged PNG.</string>
     <string name="next_transfer_create_failed">Could not prepare the export. Try a smaller selection.</string>
     <string name="next_transfer_save_failed">Could not save the export.</string>
     <string name="next_transfer_saved">Export saved</string>

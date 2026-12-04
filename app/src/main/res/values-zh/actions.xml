@@ -21,7 +21,7 @@
     <string name="share_failed">无法打开文件或分享面板。请重试。</string>
     <string name="import_failed">无法读取分享内容。请重新选择。</string>
     <string name="backup_failed">无法写入备份。请检查剩余空间，并选择可写入的位置。</string>
-    <string name="restore_failed">无法恢复收藏库。请确认文件是完整的 Reaction Drawer 备份，并检查设备剩余空间。</string>
+    <string name="restore_failed">无法恢复收藏库。请确认文件是完整的 Retort 备份，并检查设备剩余空间。</string>
     <string name="import_added">已添加 %d 项</string>
     <string name="import_matched">已有 %d 项</string>
     <string name="import_attached">已关联 %d 项</string>

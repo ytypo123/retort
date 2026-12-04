@@ -19,7 +19,7 @@
     <string name="org_empty_collection_help">将项目添加到手动收藏集，或修改标签以匹配智能收藏集。</string>
     <string name="org_image_text">图片文字</string>
     <string name="org_image_text_off">包含图片文字</string>
-    <string name="org_index_help">Reaction Drawer 在此设备上识别静态图片中的拉丁字母文字。新导入的图片会自动检查。如需处理旧图片，请使用下方按钮。</string>
+    <string name="org_index_help">Retort 在此设备上识别静态图片中的拉丁字母文字。新导入的图片会自动检查。如需处理旧图片，请使用下方按钮。</string>
     <string name="org_index_count">已检查 %2$d 个图片文件中的 %1$d 个</string>
     <string name="org_index_now">为待处理图片建立索引</string>
     <string name="org_index_failed">无法为图片建立索引。请重试。</string>

@@ -18,5 +18,5 @@ dependencyResolutionManagement {
         }
     }
 }
-rootProject.name = "ReactionDrawer"
+rootProject.name = "Retort"
 include(":app")

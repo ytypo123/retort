@@ -14,7 +14,7 @@
     <string name="daily_start">启动视图</string>
     <string name="daily_show_inbox">在标签栏显示收件箱</string>
     <string name="daily_about">关于</string>
-    <string name="daily_version">Reaction Drawer %s</string>
+    <string name="daily_version">Retort %s</string>
     <string name="daily_licenses">GPL-3.0。图片文字识别使用 Tesseract（Apache 2.0）。</string>
     <string name="daily_storage">媒体 %1$s · 缩略图缓存 %2$s</string>
     <string name="daily_menu">导航菜单</string>
