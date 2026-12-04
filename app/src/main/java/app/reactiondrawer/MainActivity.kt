@@ -1,6 +1,7 @@
 package app.reactiondrawer
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -122,6 +123,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun launchTransferPicker(includeTaggedMedia: Boolean = true) {
+        val archives = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
+        try {
+            pickTransfer.launch(if (includeTaggedMedia) archives + arrayOf("image/png", "video/mp4") else archives)
+        } catch (_: ActivityNotFoundException) {
+            model.message = getString(R.string.no_picker)
+        }
+    }
+
+    private fun openExampleDownload() {
+        val url = Uri.parse("https://github.com/ytypo123/retort/releases/download/test-library-v1/Retort-Test-Library-20.zip")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url))
+        } catch (_: ActivityNotFoundException) {
+            model.message = getString(R.string.daily_no_browser)
+        }
+    }
+
     @Composable
     private fun App() {
         var page by rememberSaveable { mutableStateOf("library") }
@@ -172,6 +191,7 @@ class MainActivity : ComponentActivity() {
             if (page == "library") {
                 saved.SaveableStateProvider("library-${model.restoreGeneration}") {
                     LibraryScreen(model.library, model.revision, onImport = { menu = "import" },
+                        onDownloadExample = ::openExampleDownload, onImportExample = { launchTransferPicker(false) },
                         onBackup = { menu = "backup" }, onShare = ::shareOriginal,
                         preferences = preferences, onSettings = { page = "settings" },
                         openRemixId = remixResult, onRemixOpened = { remixResult = 0L },
@@ -272,7 +292,7 @@ class MainActivity : ComponentActivity() {
                 third = R.string.next_folder_import, onThird = { menu = null; pickFolder.launch(null) },
                 fourth = R.string.next_transfer_import, onFourth = {
                     menu = null
-                    pickTransfer.launch(arrayOf("application/zip", "application/x-zip-compressed", "image/png", "video/mp4", "application/octet-stream"))
+                    launchTransferPicker()
                 })
             "backup" -> Choices(R.string.library_backup, R.string.create_backup, R.string.restore_backup,
                 onFirst = { menu = null; createBackup.launch("ReactionDrawer-backup.zip") },

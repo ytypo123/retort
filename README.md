@@ -9,10 +9,10 @@ Retort is a free, offline Android library for reaction images, GIFs, videos, and
 Use Android 9 (API 28) or later. Under **Assets** on the release page, choose the smaller `arm64-v8a` APK for a phone that supports 64-bit ARM apps, or choose the `universal` APK if you are unsure. Open the downloaded APK on your device. If Android prompts you, allow the app opening the APK to install it.
 
 ```sh
-adb install -r Retort-0.5.4-universal.apk
+adb install -r Retort-0.5.5-universal.apk
 ```
 
-Install either compatible signed APK over v0.5.3 to keep your library. To move to another phone or switch between development and release builds, [save a backup and restore it](#back-up-or-move-phones). Uninstalling clears the app’s private library. English is the default. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
+Install either compatible signed APK over v0.5.4 to keep your library. To move to another phone or switch between development and release builds, [save a backup and restore it](#back-up-or-move-phones). Uninstalling clears the app’s private library. English is the default. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
 
 To follow GitHub releases from your phone, add `https://github.com/ytypo123/retort` in [Obtainium](https://github.com/ImranR98/Obtainium). Use the APK filter to match `arm64-v8a` or `universal`, depending on which APK you want to install.
 
@@ -22,7 +22,7 @@ To follow GitHub releases from your phone, add `https://github.com/ytypo123/reto
 2. Open an item, choose **Edit details**, and add a tag such as `reaction:surprise`.
 3. Search for the tag in **Library**, or use **Search filters** to include it.
 
-To try a prepared set, [download the optional Example library](https://github.com/ytypo123/retort/releases/download/test-library-v1/Retort-Test-Library-20.zip) and choose **Import → Import transfer or tagged media**. Open **Navigation menu → Library views → Example** to browse it.
+To try the optional sample pack, open **Navigation menu → Library views → Example**. Tap **Download sample library** to open the [sample ZIP](https://github.com/ytypo123/retort/releases/download/test-library-v1/Retort-Test-Library-20.zip) in your browser. Return to Retort, choose **Import a downloaded copy**, and select the ZIP. The import review lets you decide whether to add the sample media to your library.
 
 ## Use your drawer
 
@@ -44,7 +44,7 @@ Long-press a gallery item and choose **More options → Delete selected items** 
 
 Open the full-screen video viewer for play, pause, seek, mute, and loop. GIF and animated WebP have pause and restart controls. Animation playback follows Android’s decoder behavior when resumed.
 
-Open **Navigation menu → Library views** to switch between **All media**, **Example**, and your saved searches. To populate **Example**, download the [Retort test library ZIP](https://github.com/ytypo123/retort/releases/tag/test-library-v1) and open it through **Import → Import transfer or tagged media**. You can also apply the `library:retort-test` tag to your own items. To create a view such as Normie or Weeb, set your filters in **All media** and use **More options → Save search as collection**. Searches and extra filters stay inside the selected view. An item can match multiple views while occupying one place in the library.
+Open **Navigation menu → Library views** to switch between **All media**, **Example**, and your saved searches. Use **Back to All media** to return from a view. **Example** shows items tagged `library:retort-test`, including your own items if you apply the tag. To create a view such as Normie or Weeb, set your filters in **All media** and use **More options → Save search as collection**. Searches and extra filters stay inside the selected view. An item can match multiple views while occupying one place in the library.
 
 ## Collections and image text
 
@@ -74,7 +74,7 @@ A ZIP can contain up to 200 items and 512 MiB of media. The format also caps met
 
 Open **Navigation menu → Backup and restore → Save backup**, then choose a destination in the system file picker. On the other phone, install Retort and choose **Restore backup**. Restoring replaces the contents of that library after confirmation. Back up the destination first if you want to keep its current contents.
 
-A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. Version 0.5.4 uses the same library database and backup format as v0.5.3. Backups include originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store your backup somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before replacing the library. Allow extra free space for a temporary copy of the archive and its expanded media.
+A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. Version 0.5.5 uses the same library database and backup format as v0.5.4. Backups include originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store your backup somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before replacing the library. Allow extra free space for a temporary copy of the archive and its expanded media.
 
 ## Build and test
 

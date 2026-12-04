@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -56,6 +57,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun LibraryScreen(
     store: Library, refreshKey: Int, onImport: () -> Unit, onBackup: () -> Unit,
+    onDownloadExample: () -> Unit, onImportExample: () -> Unit,
     onShare: (Long) -> Unit, onEdit: (Long) -> Unit, onAttach: (Long) -> Unit,
     redirect: Pair<Long, Long>? = null, indexProgress: IndexProgress? = null,
     indexing: Boolean = false, onIndex: () -> Unit = {},
@@ -234,6 +236,7 @@ internal fun LibraryScreen(
     val hasOptions = sort != Sort.ADDED || include.isNotEmpty() || exclude.isNotEmpty() || domain != TagDomain.BOTH || !imageText
     val inLibrary = !inbox && !duplicates && !collectionTab
     val allMediaSelected = inLibrary && !exampleView && collectionId == null
+    val scopedLibraryView = inLibrary && !allMediaSelected
     val libraryViewName = when {
         allMediaSelected -> stringResource(R.string.org_all_media_view)
         exampleView -> stringResource(R.string.org_example_view)
@@ -397,7 +400,8 @@ internal fun LibraryScreen(
                                     Mark(Glyph.Back, stringResource(R.string.org_back_collections))
                                 }
                             }
-                            Text(activeCollection?.name ?: stringResource(if (exampleView) R.string.org_example_view else R.string.app_name), Modifier.weight(1f).padding(start = 9.dp),
+                            Text(activeCollection?.name ?: stringResource(if (exampleView) R.string.org_example_view else R.string.app_name),
+                                Modifier.weight(1f).padding(start = 9.dp).semantics { heading() },
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             IconButton(onClick = onImport) { Mark(Glyph.Add, stringResource(R.string.lib_import_media)) }
@@ -423,6 +427,13 @@ internal fun LibraryScreen(
                                         onClick = { more = false; indexDialog = true })
                                     DropdownMenuItem(text = { Text(stringResource(R.string.lib_backup)) }, onClick = { more = false; onBackup() })
                                 }
+                            }
+                        }
+                        if (scopedLibraryView) {
+                            TextButton(onClick = { openLibraryView() }, modifier = Modifier.padding(start = 12.dp)) {
+                                Mark(Glyph.Back, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.org_back_all_media))
                             }
                         }
                         SearchBarRow(query, focus, hasOptions, onQuery = { query = it.take(500); scope.launch { grid.scrollToItem(0) } }, onFilters = { filters = true })
@@ -456,8 +467,16 @@ internal fun LibraryScreen(
                             when {
                                 filtered -> EmptyPanel(Glyph.Search, stringResource(R.string.lib_empty_search), stringResource(R.string.lib_empty_search_body),
                                     stringResource(R.string.lib_search_off), ::resetSearch)
-                                exampleView -> EmptyPanel(Glyph.Folder, stringResource(R.string.org_empty_example),
-                                    stringResource(R.string.org_empty_example_help, EXAMPLE_LIBRARY_TAG), stringResource(R.string.lib_import_media), onImport)
+                                exampleView -> EmptyPanel(
+                                    Glyph.Folder, stringResource(R.string.org_empty_example),
+                                    stringResource(R.string.org_empty_example_help, EXAMPLE_LIBRARY_TAG),
+                                    stringResource(R.string.org_import_example),
+                                    secondaryAction = {
+                                        OutlinedButton(onClick = onDownloadExample, shape = MaterialTheme.shapes.small) {
+                                            Text(stringResource(R.string.org_download_example), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        }
+                                    }, onAction = onImportExample
+                                )
                                 collectionId != null -> EmptyPanel(Glyph.Folder, stringResource(R.string.org_empty_collection),
                                     stringResource(R.string.org_empty_collection_help),
                                     stringResource(if (collectionTab) R.string.org_back_collections else R.string.org_library_views)) {
@@ -705,15 +724,21 @@ private fun LibraryTile(item: Item, selecting: Boolean, checked: Boolean, prefer
 }
 
 @Composable
-private fun EmptyPanel(icon: Glyph, title: String, body: String?, action: String, onAction: () -> Unit) {
-    Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
+private fun EmptyPanel(icon: Glyph, title: String, body: String?, action: String,
+    secondaryAction: (@Composable () -> Unit)? = null, onAction: () -> Unit) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.widthIn(max = 340.dp)) {
             Mark(icon, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             if (body != null) Text(body, style = MaterialTheme.typography.bodySmall,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = onAction, shape = MaterialTheme.shapes.small) { Text(action) }
+            Button(onClick = onAction, shape = MaterialTheme.shapes.small) {
+                Text(action, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            secondaryAction?.invoke()
         }
     }
 }
