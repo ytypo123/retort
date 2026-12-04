@@ -608,24 +608,34 @@ private fun LibraryTile(item: Item, selecting: Boolean, checked: Boolean, prefer
                     color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface) {
                     if (checked) Mark(Glyph.Check, modifier = Modifier.padding(3.dp), tint = MaterialTheme.colorScheme.onPrimary)
                 }
-            } else if (preferences.animation && animated && format != null) {
-                Text(format, Modifier.align(Alignment.BottomStart).background(MaterialTheme.colorScheme.surface).padding(3.dp),
-                    style = MaterialTheme.typography.labelSmall)
+            } else {
+                if (!list) Surface(Modifier.align(Alignment.TopEnd).padding(3.dp),
+                    shape = MaterialTheme.shapes.extraSmall, color = MaterialTheme.colorScheme.surface.copy(alpha = .9f)) {
+                    TileActions(item, onShare, onConvert, onCollection)
+                }
+                if (preferences.animation && animated && format != null) {
+                    Text(format, Modifier.align(Alignment.BottomStart).background(MaterialTheme.colorScheme.surface).padding(3.dp),
+                        style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }
     val labels: @Composable (Modifier) -> Unit = { modifier ->
         Row(modifier.padding(start = 6.dp, end = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                if (preferences.titles) Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (preferences.titles) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (item.parentId != null) Mark(Glyph.Edit, stringResource(R.string.lib_remix), Modifier.size(13.dp),
+                        tint = MaterialTheme.colorScheme.tertiary)
+                }
                 val tag = firstTag?.takeIf { preferences.tags }
                 val metadata = listOfNotNull(if (list) item.filenames.firstOrNull() else null,
                     tag, format?.takeIf { preferences.formats }).joinToString(" · ")
                 if (metadata.isNotEmpty()) Text(metadata, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                     color = tag?.let { tagColor(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (preferences.style == GalleryStyle.Comfortable) 2 else 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = if (list) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
-            if (!selecting) TileActions(item, onShare, onConvert, onCollection)
+            if (list && !selecting) TileActions(item, onShare, onConvert, onCollection)
         }
     }
     val tile = Modifier.fillMaxWidth().clip(shape).background(
@@ -636,7 +646,7 @@ private fun LibraryTile(item: Item, selecting: Boolean, checked: Boolean, prefer
     if (list) Row(tile, verticalAlignment = Alignment.CenterVertically) {
         thumbnail(Modifier.size(82.dp)); labels(Modifier.weight(1f))
     } else Column(tile) {
-        thumbnail(Modifier.fillMaxWidth().aspectRatio(1.08f)); labels(Modifier.fillMaxWidth())
+        thumbnail(Modifier.fillMaxWidth().aspectRatio(1.08f)); labels(Modifier.fillMaxWidth().padding(vertical = 3.dp))
     }
 }
 
