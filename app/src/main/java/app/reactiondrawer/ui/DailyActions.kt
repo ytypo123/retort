@@ -6,6 +6,8 @@ import android.content.Context
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -44,15 +46,18 @@ internal fun Modifier.galleryPinch(preferences: DrawerPreferences): Modifier = p
 }
 
 @Composable
-internal fun DrawerMenu(onDismiss: () -> Unit, onNavigate: (DrawerDestination) -> Unit, onSettings: () -> Unit, onBackup: () -> Unit) {
+internal fun DrawerMenu(onDismiss: () -> Unit, onNavigate: (DrawerDestination) -> Unit, onLibraryViews: () -> Unit,
+    onSettings: () -> Unit, onBackup: () -> Unit) {
     ModalDrawerSheet {
-        Column(Modifier.fillMaxHeight().padding(16.dp),
+        Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = onDismiss) { Mark(Glyph.Close, stringResource(R.string.lib_close)) }
             }
             HorizontalDivider()
+            NavigationDrawerItem(label = { Text(stringResource(R.string.org_library_views)) }, selected = false,
+                onClick = onLibraryViews, shape = MaterialTheme.shapes.small)
             DrawerDestination.entries.forEach { destination ->
                 NavigationDrawerItem(label = { Text(stringResource(destination.label)) }, selected = false,
                     onClick = { onNavigate(destination) }, shape = MaterialTheme.shapes.small)

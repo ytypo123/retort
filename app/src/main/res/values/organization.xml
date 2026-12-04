@@ -33,4 +33,10 @@
     <string name="org_group_variants">Group in a collection</string>
     <string name="org_variant_name">%s variants</string>
     <string name="org_shared_times">Shared %d times</string>
+    <string name="org_library_views">Library views</string>
+    <string name="org_all_media_view">All media</string>
+    <string name="org_example_view">Example</string>
+    <string name="org_empty_example">No example media yet</string>
+    <string name="org_empty_example_help">Import the test library or tag items %s to show them here.</string>
+    <string name="org_saved_views_help">Save a search as a collection to add another view.</string>
 </resources>

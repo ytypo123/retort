@@ -70,6 +70,27 @@ class OrganizationTest {
         assertNotNull(restored.get(other))
     }
 
+    @Test fun exampleViewScopesSearchWithoutChangingLibraryMembership() {
+        val example = library.importLink(Source(title = "Coffee example"))
+        val regular = library.importLink(Source(title = "Coffee for the chat"))
+        val anime = library.importLink(Source(title = "Anime coffee"))
+        library.addTags(setOf(example), setOf(EXAMPLE_LIBRARY_TAG))
+        library.addTags(setOf(anime), setOf("theme:anime"))
+        val animeView = library.createCollection("Weeb", SavedSearch(include = setOf("theme:anime"), domain = TagDomain.MANUAL))
+        val normalView = library.createCollection("Normie", SavedSearch(exclude = setOf(EXAMPLE_LIBRARY_TAG, "theme:anime"),
+            domain = TagDomain.MANUAL))
+
+        assertEquals(example, library.searchPage(query = "coffee", domain = TagDomain.AUTOMATIC, exampleOnly = true).items.single().id)
+        assertEquals(0, library.searchPage(query = "chat", exampleOnly = true).total)
+        assertEquals(anime, library.searchPage(query = "coffee", collectionId = animeView).items.single().id)
+        assertEquals(regular, library.searchPage(query = "coffee", collectionId = normalView).items.single().id)
+        assertEquals(setOf(example, regular, anime), library.searchPage(query = "coffee").items.map { it.id }.toSet())
+
+        library.update(example, "Coffee example", "", emptySet())
+        assertEquals(0, library.searchPage(exampleOnly = true).total)
+        assertEquals(3, library.searchPage().total)
+    }
+
     @Test fun manualCollectionCanAlsoIncludeTagsAndFilenamesSurviveDeduplication() {
         val local = caption("Weekend.png", "Same content")
         val another = File(root, "From chat.png").also { local.copyTo(it) }

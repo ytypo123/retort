@@ -4,10 +4,10 @@ Retort is a free, offline Android library for reaction images, GIFs, videos, and
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **Retort-0.5.1.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Open the signed **Retort-0.5.2.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r Retort-0.5.1.apk
+adb install -r Retort-0.5.2.apk
 ```
 
 Retort was previously named Reaction Drawer. Install the signed APK over your existing copy to keep your library. The application ID and backup format still support upgrades from Reaction Drawer. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
@@ -31,6 +31,8 @@ Open the hamburger menu for Library, Inbox, Collections, Duplicates, Backup and 
 Long-press a gallery item and choose **More options → Delete selected items** from the selection bar. Unselected remixes remain. The tile menu and details provide sharing, collection membership, and file information. For new imports, File info lists original filenames and lets you copy them and the SHA-256. Search with `filename:example` to match known filenames directly. Search with `sha256:` followed by the full file hash, or paste the hash into **Duplicates → Find by SHA-256**. A source picker may omit the filename.
 
 Open the full-screen video viewer for play, pause, seek, mute, and loop. GIF and animated WebP have pause and restart controls. Animation playback follows Android’s decoder behavior when resumed.
+
+Open **Navigation menu → Library views** to switch between **All media**, **Example**, and your saved searches. **Example** shows items tagged `library:retort-test`. To create a view such as Normie or Weeb, set your filters in **All media** and use **More options → Save search as collection**. Searches and extra filters stay inside the selected view. An item can match multiple views while occupying one place in the library.
 
 ## Collections and image text
 

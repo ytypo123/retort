@@ -16,6 +16,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.Locale
 
+internal const val EXAMPLE_LIBRARY_TAG = "library:retort-test"
+
 /** Calls do disk I/O. Use a background thread and retain item IDs rather than stale file handles. */
 class Library internal constructor(
     private val context: Context,
@@ -68,10 +70,11 @@ class Library internal constructor(
     fun searchPage(
         query: String = "", include: Set<String> = emptySet(), exclude: Set<String> = emptySet(),
         inboxOnly: Boolean = false, sort: Sort = Sort.ADDED, domain: TagDomain = TagDomain.BOTH,
-        limit: Int = 60, offset: Int = 0, imageText: Boolean = true, collectionId: Long? = null
+        limit: Int = 60, offset: Int = 0, imageText: Boolean = true, collectionId: Long? = null,
+        exampleOnly: Boolean = false
     ): LibraryPage = synchronized(lock) {
         require(limit > 0 && offset >= 0)
-        val filter = selection(query, include, exclude, inboxOnly, sort, domain, imageText, collectionId)
+        val filter = selection(query, include, exclude, inboxOnly, sort, domain, imageText, collectionId, exampleOnly)
         val items = readItems(filter, limit, offset)
         val total = if (items.size < limit && (offset == 0 || items.isNotEmpty())) {
             offset + items.size
@@ -86,10 +89,14 @@ class Library internal constructor(
 
     private fun selection(
         query: String, include: Set<String>, exclude: Set<String>, inboxOnly: Boolean, sort: Sort,
-        domain: TagDomain, imageText: Boolean = true, collectionId: Long? = null
+        domain: TagDomain, imageText: Boolean = true, collectionId: Long? = null, exampleOnly: Boolean = false
     ): Selection {
         val predicates = mutableListOf("i.id NOT IN (SELECT itemId FROM removed_originals)")
         val args = mutableListOf<Any>()
+        if (exampleOnly) {
+            predicates += "i.id IN (SELECT itemId FROM item_tags WHERE name = ?)"
+            args.add(EXAMPLE_LIBRARY_TAG)
+        }
         if (collectionId != null) {
             val collection = dao.collection(collectionId)?.toCollection()
             val saved = collection?.search

@@ -42,6 +42,7 @@ import app.reactiondrawer.R
 import app.reactiondrawer.data.Item
 import app.reactiondrawer.data.Library
 import app.reactiondrawer.data.DrawerCollection
+import app.reactiondrawer.data.EXAMPLE_LIBRARY_TAG
 import app.reactiondrawer.data.IndexProgress
 import app.reactiondrawer.data.OrganizerSuggestions
 import app.reactiondrawer.data.SavedSearch
@@ -68,6 +69,8 @@ internal fun LibraryScreen(
     var inbox by rememberSaveable { mutableStateOf(preferences.initialPage() == DrawerDestination.Inbox) }
     var duplicates by rememberSaveable { mutableStateOf(preferences.initialPage() == DrawerDestination.Duplicates) }
     var navigation by rememberSaveable { mutableStateOf(false) }
+    var libraryViews by rememberSaveable { mutableStateOf(false) }
+    var exampleView by rememberSaveable { mutableStateOf(false) }
     var viewOptions by rememberSaveable { mutableStateOf(false) }
     var deleteBatch by rememberSaveable { mutableStateOf(false) }
     var collectionTab by rememberSaveable { mutableStateOf(preferences.initialPage() == DrawerDestination.Collections) }
@@ -101,8 +104,8 @@ internal fun LibraryScreen(
     var collectionsReady by remember { mutableStateOf(false) }
     val activeCollection = collections.firstOrNull { it.id == collectionId }
     val listingCollections = collectionTab && collectionId == null
-    val browseQuery = remember(query, include, exclude, inbox, sort, domain, imageText, collectionId) {
-        BrowseQuery(query, include.toSet(), exclude.toSet(), inbox, sort, domain, imageText, collectionId)
+    val browseQuery = remember(query, include, exclude, inbox, sort, domain, imageText, collectionId, exampleView) {
+        BrowseQuery(query, include.toSet(), exclude.toSet(), inbox, sort, domain, imageText, collectionId, exampleView)
     }
     val results by rememberBrowseResults(store, browseQuery, revision, refreshKey, grid,
         detailId == null && !listingCollections && !duplicates, retry)
@@ -127,6 +130,8 @@ internal fun LibraryScreen(
         resetSearch()
         endSelection()
         collectionId = null
+        exampleView = false
+        sort = Sort.ADDED
         history = emptyList()
         inbox = destination == DrawerDestination.Inbox
         collectionTab = destination == DrawerDestination.Collections
@@ -150,6 +155,13 @@ internal fun LibraryScreen(
         sort = collection.search?.sort ?: Sort.ADDED
         focus.clearFocus()
         scope.launch { grid.scrollToItem(0) }
+    }
+    fun openLibraryView(collection: DrawerCollection? = null, examples: Boolean = false) {
+        libraryViews = false
+        navigate(DrawerDestination.Library)
+        exampleView = examples
+        collectionId = collection?.id
+        sort = collection?.search?.sort ?: Sort.ADDED
     }
     fun chooseCollection(ids: List<Long>) { memberTargets = ids; collectionDialog = "pick" }
 
@@ -209,11 +221,12 @@ internal fun LibraryScreen(
             finally { detailLoading = false }
         }
     }
-    BackHandler(enabled = detailId != null || selecting || collectionId != null) {
+    BackHandler(enabled = detailId != null || selecting || collectionId != null || exampleView) {
         when {
             detailId != null -> history = history.dropLast(1)
             selecting -> endSelection()
-            else -> { resetSearch(); collectionId = null }
+            collectionTab -> { resetSearch(); collectionId = null }
+            else -> navigate(DrawerDestination.Library)
         }
     }
 
@@ -227,6 +240,7 @@ internal fun LibraryScreen(
     BackHandler(enabled = navigation) { navigation = false }
     ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = navigation, drawerContent = {
         DrawerMenu({ navigation = false }, ::navigate,
+            onLibraryViews = { navigation = false; libraryViews = true },
             onSettings = { navigation = false; onSettings() }, onBackup = { navigation = false; onBackup() })
     }) {
         Scaffold(
@@ -302,7 +316,9 @@ internal fun LibraryScreen(
                             onTag = { tag, automatic ->
                                 history = emptyList(); endSelection(); query = ""; include = listOf(tag); exclude = emptyList()
                                 domain = if (automatic) TagDomain.AUTOMATIC else TagDomain.MANUAL
-                                inbox = false; collectionTab = false; duplicates = false; collectionId = null; scope.launch { grid.scrollToItem(0) }
+                                if (collectionTab) collectionId = null
+                                inbox = false; collectionTab = false; duplicates = false
+                                scope.launch { grid.scrollToItem(0) }
                             },
                             onSave = { title, desc, tags -> mutate(R.string.lib_saved) { store.update(current.id, title, desc, tags) } }
                         )
@@ -366,14 +382,14 @@ internal fun LibraryScreen(
                     } else {
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 13.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            if (collectionId == null) {
+                            if (!collectionTab || collectionId == null) {
                                 IconButton(onClick = { navigation = true }) { Mark(Glyph.Menu, stringResource(R.string.daily_menu)) }
                             } else {
                                 IconButton(onClick = { resetSearch(); collectionId = null }) {
                                     Mark(Glyph.Back, stringResource(R.string.org_back_collections))
                                 }
                             }
-                            Text(activeCollection?.name ?: stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 9.dp),
+                            Text(activeCollection?.name ?: stringResource(if (exampleView) R.string.org_example_view else R.string.app_name), Modifier.weight(1f).padding(start = 9.dp),
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             IconButton(onClick = onImport) { Mark(Glyph.Add, stringResource(R.string.lib_import_media)) }
@@ -383,10 +399,10 @@ internal fun LibraryScreen(
                                     DropdownMenuItem(text = { Text(stringResource(R.string.daily_view_options)) },
                                         onClick = { more = false; viewOptions = true })
                                     DropdownMenuItem(text = { Text(stringResource(R.string.lib_select)) }, enabled = items.isNotEmpty(), onClick = { more = false; selecting = true })
-                                    if (collectionId == null) {
+                                    if (collectionId == null && !exampleView) {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.org_save_search)) },
                                             onClick = { more = false; collectionDialog = "smart" })
-                                    } else {
+                                    } else if (collectionId != null) {
                                         if (activeCollection?.search == null) DropdownMenuItem(
                                             text = { Text(stringResource(R.string.daily_auto_tag)) },
                                             onClick = { more = false; collectionDialog = "rule" })
@@ -432,8 +448,13 @@ internal fun LibraryScreen(
                             when {
                                 filtered -> EmptyPanel(Glyph.Search, stringResource(R.string.lib_empty_search), stringResource(R.string.lib_empty_search_body),
                                     stringResource(R.string.lib_search_off), ::resetSearch)
+                                exampleView -> EmptyPanel(Glyph.Folder, stringResource(R.string.org_empty_example),
+                                    stringResource(R.string.org_empty_example_help, EXAMPLE_LIBRARY_TAG), stringResource(R.string.lib_import_media), onImport)
                                 collectionId != null -> EmptyPanel(Glyph.Folder, stringResource(R.string.org_empty_collection),
-                                    stringResource(R.string.org_empty_collection_help), stringResource(R.string.org_back_collections)) { collectionId = null }
+                                    stringResource(R.string.org_empty_collection_help),
+                                    stringResource(if (collectionTab) R.string.org_back_collections else R.string.org_library_views)) {
+                                    if (collectionTab) collectionId = null else libraryViews = true
+                                }
                                 inbox -> EmptyPanel(Glyph.Inbox, stringResource(R.string.lib_empty_inbox), stringResource(R.string.lib_empty_inbox_body),
                                     stringResource(R.string.lib_import_media), onImport)
                                 else -> EmptyPanel(Glyph.Drawer, stringResource(R.string.lib_empty), stringResource(R.string.lib_empty_body),
@@ -467,6 +488,16 @@ internal fun LibraryScreen(
             }
         }
     }
+    if (libraryViews) LibraryViewPicker(
+        saved = collections.filter { it.search != null },
+        currentCollectionId = collectionId,
+        exampleSelected = exampleView,
+        allSelected = !inbox && !duplicates && !collectionTab && !exampleView && collectionId == null,
+        close = { libraryViews = false },
+        onAll = { openLibraryView() },
+        onExample = { openLibraryView(examples = true) },
+        onSaved = { openLibraryView(it) }
+    )
     if (filters) FiltersDialog(sort, domain, include, exclude, manualTags, autoTags, imageText, onClose = { filters = false }) { s, d, inc, exc, ocr ->
         sort = s; domain = d; include = inc; exclude = exc; imageText = ocr; filters = false; scope.launch { grid.scrollToItem(0) }
     }
