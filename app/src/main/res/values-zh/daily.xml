@@ -1,0 +1,45 @@
+<resources>
+    <string name="daily_compact">紧凑</string>
+    <string name="daily_comfortable">舒适</string>
+    <string name="daily_list">列表</string>
+    <string name="daily_last_view">上次视图</string>
+    <string name="daily_duplicates">重复项</string>
+    <string name="daily_gallery_style">图库样式</string>
+    <string name="daily_tile_size">缩略图大小</string>
+    <string name="daily_fill">填满缩略图</string>
+    <string name="daily_labels">显示标题</string>
+    <string name="daily_animation">显示动画和视频标签</string>
+    <string name="daily_settings">设置</string>
+    <string name="daily_layout">布局</string>
+    <string name="daily_start">启动视图</string>
+    <string name="daily_show_inbox">在标签栏显示收件箱</string>
+    <string name="daily_about">关于</string>
+    <string name="daily_version">Reaction Drawer %s</string>
+    <string name="daily_licenses">GPL-3.0。图片文字识别使用 Tesseract（Apache 2.0）。</string>
+    <string name="daily_storage">媒体 %1$s · 缩略图缓存 %2$s</string>
+    <string name="daily_menu">导航菜单</string>
+    <string name="daily_bulk_delete">删除选中项目</string>
+    <string name="daily_view_options">视图选项</string>
+    <string name="daily_auto_tag">自动包含标签</string>
+    <string name="daily_auto_tag_help">输入标签（如 series:example）或命名空间（如 series:*）。留空可清除规则。</string>
+    <string name="daily_convert">转换并分享</string>
+    <string name="daily_versions">版本</string>
+    <string name="daily_delete_original">删除“%s”？其改编版本将保留，之后可以从渲染后的图片继续编辑。</string>
+    <string name="daily_copy_hash">复制 SHA-256</string>
+    <string name="daily_filename">复制文件名 · %s</string>
+    <string name="daily_hash_value">SHA-256 · %s</string>
+    <string name="daily_no_duplicates">已建立索引的图片中没有待检查的重复项。</string>
+    <string name="daily_scan_more">扫描更多图片</string>
+    <plurals name="daily_bulk_confirm"><item quantity="other">删除 %d 个选中项目？未选中的改编版本将保留。</item></plurals>
+    <string name="daily_edit_preview">预览</string>
+    <string name="daily_crop_hint">拖动角点进行裁剪，或拖动框内以移动选区。</string>
+    <string name="daily_pause">暂停</string>
+    <string name="daily_play">播放</string>
+    <string name="daily_restart">重新开始</string>
+    <string name="daily_seek">调整视频进度</string>
+    <string name="daily_mute">静音</string>
+    <string name="daily_loop">循环</string>
+    <string name="daily_sharing">分享</string>
+    <string name="daily_prefer_messaging">打开转换器时使用消息预设</string>
+    <string name="daily_copy_filename">复制文件名</string>
+</resources>

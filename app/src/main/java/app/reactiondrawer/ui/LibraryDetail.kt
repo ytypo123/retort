@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +71,7 @@ private fun ReadOnlyTags(label: String, tags: List<String>, automatic: Boolean, 
 internal fun LibraryDetail(
     item: Item, suggestions: List<String>, busy: Boolean, onBack: () -> Unit, onShare: () -> Unit,
     onEdit: () -> Unit, onAttach: () -> Unit, onReview: () -> Unit, onParent: (Long) -> Unit,
+    versions: List<Item>, onConvert: () -> Unit,
     onCollection: () -> Unit, onRemoveMembership: (() -> Unit)?,
     onSuggestions: (() -> Unit)?, onSimilar: (() -> Unit)?,
     onRemove: () -> Unit, onTag: (String, Boolean) -> Unit, onSave: (String, String, Set<String>) -> Unit
@@ -114,6 +116,9 @@ internal fun LibraryDetail(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onShare, shape = MaterialTheme.shapes.small) { Mark(Glyph.Share, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Text(stringResource(R.string.lib_share)) }
                 if (file != null) {
+                    OutlinedButton(onClick = onConvert, shape = MaterialTheme.shapes.small) {
+                        Text(stringResource(R.string.daily_convert))
+                    }
                     if (info?.animated == false) {
                         OutlinedButton(onClick = onEdit, shape = MaterialTheme.shapes.small) { Mark(Glyph.Edit, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Text(stringResource(R.string.lib_edit_image)) }
                     }
@@ -142,7 +147,21 @@ internal fun LibraryDetail(
                     }
                 }
             }
-            item.parentId?.let { id -> TextButton(onClick = { onParent(id) }) { Text(stringResource(R.string.lib_view_original)) } }
+            if (versions.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.daily_versions))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (version in versions) {
+                        Surface(onClick = { onParent(version.id) }, shape = MaterialTheme.shapes.small) {
+                            Column(Modifier.width(112.dp).padding(5.dp)) {
+                                LibraryThumbnail(version, Modifier.fillMaxWidth().height(72.dp))
+                                Text(itemTitle(version), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(stringResource(if (version.parentId == null) R.string.editor_original else R.string.lib_remix),
+                                    style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (item.description.isBlank()) TextButton(onClick = { editing = true }) { Text(stringResource(R.string.lib_no_desc)) }
             else {
@@ -165,6 +184,7 @@ internal fun LibraryDetail(
                     item.mime?.let { DetailValue(stringResource(R.string.lib_format), it) }
                     info?.let { DetailValue(stringResource(R.string.lib_dimensions), stringResource(R.string.lib_image_size, it.width, it.height)) }
                     DetailValue(stringResource(R.string.lib_file_size), Formatter.formatFileSize(LocalContext.current, file.length()))
+                    FileInfo(item)
                 }
             }
             if (item.sources.isNotEmpty()) {
@@ -192,7 +212,7 @@ internal fun LibraryDetail(
     if (removing) AlertDialog(
         onDismissRequest = { removing = false }, title = { Text(stringResource(R.string.lib_remove_title)) },
         text = { Text(if (item.remixCount == 0) stringResource(R.string.lib_remove_message, title)
-            else androidx.compose.ui.res.pluralStringResource(R.plurals.lib_remove_with_remixes, item.remixCount, title, item.remixCount)) },
+            else stringResource(R.string.daily_delete_original, title)) },
         dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(R.string.lib_cancel)) } },
         confirmButton = { TextButton(onClick = { removing = false; onRemove() },
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {

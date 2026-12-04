@@ -36,7 +36,8 @@ data class Item(
     val shareCount: Int,
     val lastShared: Long?,
     val automaticTags: List<String>,
-    val remixCount: Int
+    val remixCount: Int,
+    val filenames: List<String> = emptyList()
 )
 
 data class LibraryPage(val items: List<Item>, val total: Int)
@@ -121,6 +122,23 @@ internal data class ItemResult(
 
 @Dao
 internal interface CatalogDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun addFilename(filename: Filename)
+    @Query("SELECT * FROM filenames WHERE itemId IN (:ids) ORDER BY name") fun filenames(ids: List<Long>): List<Filename>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun markRemoved(original: RemovedOriginal)
+    @Query("DELETE FROM filenames WHERE itemId = :id") fun clearFilenames(id: Long)
+    @Query("DELETE FROM sources WHERE itemId = :id") fun clearSources(id: Long)
+    @Query("DELETE FROM share_events WHERE itemId = :id") fun clearShares(id: Long)
+    @Query("DELETE FROM collection_members WHERE itemId = :id") fun clearMemberships(id: Long)
+    @Query("SELECT EXISTS (SELECT 1 FROM removed_originals WHERE itemId = :id)") fun isRemoved(id: Long): Boolean
+    @Query("DELETE FROM items WHERE id IN (SELECT itemId FROM removed_originals) AND NOT EXISTS (SELECT 1 FROM items child WHERE child.parentId = items.id)")
+    fun clearEmptyFamilies()
+    @Query("SELECT tag FROM collection_rules WHERE collectionId = :id") fun collectionRule(id: Long): String?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) fun setCollectionRule(rule: CollectionRule)
+    @Query("DELETE FROM collection_rules WHERE collectionId = :id") fun clearCollectionRule(id: Long)
+    @Query("""SELECT i.id FROM items i JOIN image_index ix ON ix.hash = i.hash
+        WHERE ix.fingerprint IS NOT NULL AND i.parentId IS NULL ORDER BY i.id LIMIT :limit OFFSET :offset""")
+    fun duplicateScanIds(limit: Int, offset: Int): List<Long>
+
     @Query("SELECT * FROM collections ORDER BY name COLLATE NOCASE, id") fun collections(): List<CollectionRow>
     @Query("SELECT * FROM collections WHERE id = :id") fun collection(id: Long): CollectionRow?
     @Insert fun insertCollection(collection: CollectionRow): Long
@@ -164,7 +182,7 @@ internal interface CatalogDao {
     @Query("SELECT * FROM items WHERE hash = :hash AND parentId IS NULL ORDER BY id LIMIT 1")
     fun original(hash: String): ItemRow?
     @Query("""SELECT items.* FROM items JOIN sources ON sources.itemId = items.id
-              WHERE sources.url = :url AND items.parentId IS NULL
+              WHERE sources.url = :url AND items.parentId IS NULL AND items.id NOT IN (SELECT itemId FROM removed_originals)
               ORDER BY items.hash IS NULL DESC, items.id LIMIT 1""")
     fun byUrl(url: String): ItemRow?
     @Query("SELECT * FROM sources WHERE itemId = :id ORDER BY id") fun sources(id: Long): List<SourceRow>
@@ -172,8 +190,6 @@ internal interface CatalogDao {
     @Query("DELETE FROM item_tags WHERE itemId = :id") fun clearTags(id: Long)
     @Query("UPDATE items SET inbox = 0 WHERE id IN (:ids)") fun review(ids: List<Long>)
     @Query("UPDATE share_events SET itemId = :toId WHERE itemId = :fromId") fun moveShares(fromId: Long, toId: Long)
-    @Query("SELECT DISTINCT hash FROM items WHERE hash IS NOT NULL AND (id = :id OR parentId = :id)")
-    fun deletionHashes(id: Long): List<String>
     @Query("SELECT count(*) FROM items WHERE parentId = :id") fun remixCount(id: Long): Int
     @Query("DELETE FROM items WHERE id = :id") fun remove(id: Long)
     @Query("SELECT COUNT(*) FROM items WHERE hash = :hash") fun references(hash: String): Int
@@ -190,8 +206,8 @@ internal interface CatalogDao {
 }
 
 @Database(entities = [ItemRow::class, SourceRow::class, TagRow::class, ShareEvent::class, CollectionRow::class,
-    CollectionMember::class, IndexedImage::class, DismissedSuggestion::class, SimilarityDismissal::class],
-    views = [FileFact::class], version = 2, exportSchema = true)
+    CollectionMember::class, IndexedImage::class, DismissedSuggestion::class, SimilarityDismissal::class, Filename::class, RemovedOriginal::class, CollectionRule::class],
+    views = [FileFact::class], version = 3, exportSchema = true)
 internal abstract class DrawerDatabase : RoomDatabase() {
     abstract fun catalog(): CatalogDao
 }

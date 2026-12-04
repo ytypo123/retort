@@ -96,7 +96,7 @@ class ContentStoreTest {
         assertEquals(1, blobs.listFiles()!!.size)
     }
 
-    @Test fun deletingAnOriginalRemovesItsVersionsAndPreservesSharedContent() {
+    @Test fun deletingAnOriginalRetainsRemixesAndPreservesSharedContent() {
         val red = image("red.png", Color.RED)
         val blue = image("blue.png", Color.BLUE)
         val parent = library.importImage(Uri.fromFile(red), Source())
@@ -110,11 +110,22 @@ class ContentStoreTest {
         assertNotNull(library.get(parent))
         library.remove(parent, expectedRemixCount = 1)
         assertNull(library.get(parent))
-        assertNull(library.get(child))
+        assertArrayEquals(blue.readBytes(), library.get(child)!!.file!!.readBytes())
+        assertEquals(listOf(standalone, child).toSet(), library.search().map { it.id }.toSet())
+        val reworked = library.saveRemix(child, "Another version", "{}", blue, "image/png")
+        assertEquals(setOf(child), library.versions(library.get(reworked)!!).map { it.id }.toSet())
+        val archive = java.io.ByteArrayOutputStream().also(library::backup).toByteArray()
+        library.restore(archive.inputStream())
+        assertNull(library.get(parent))
+        assertNotNull(library.get(child))
+        assertNotNull(library.get(reworked))
         assertArrayEquals(blue.readBytes(), library.get(standalone)!!.file!!.readBytes())
         assertEquals(1, blobs.listFiles()!!.size)
-        library.remove(standalone, expectedRemixCount = 0)
+        library.removeAll(setOf(standalone, child))
+        assertEquals(1, blobs.listFiles()!!.size)
+        library.remove(reworked)
         assertEquals(0, blobs.listFiles()!!.size)
+        assertEquals(0, database.openHelper.writableDatabase.query("SELECT * FROM removed_originals").use { it.count })
         assertTrue(red.isFile)
         assertTrue(blue.isFile)
     }

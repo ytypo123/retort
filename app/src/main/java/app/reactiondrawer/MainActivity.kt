@@ -31,6 +31,9 @@ import app.reactiondrawer.ui.DrawerTheme
 import app.reactiondrawer.ui.EditorScreen
 import app.reactiondrawer.ui.ExportScreen
 import app.reactiondrawer.ui.LibraryScreen
+import app.reactiondrawer.ui.DrawerPreferences
+import app.reactiondrawer.ui.SettingsScreen
+import app.reactiondrawer.ui.IndexDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,12 +108,37 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         var page by rememberSaveable { mutableStateOf("library") }
+        val preferences = remember { DrawerPreferences(applicationContext) }
+        var remixResult by rememberSaveable { mutableLongStateOf(0L) }
         var itemId by rememberSaveable { mutableLongStateOf(0L) }
+        var preparingOriginal by remember { mutableStateOf(false) }
         var menu by rememberSaveable { mutableStateOf<String?>(null) }
         val saved = rememberSaveableStateHolder()
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         fun back() { page = "library" }
+        fun shareOriginal(id: Long) {
+            if (preparingOriginal) return
+            preparingOriginal = true
+            scope.launch {
+                try {
+                    val chooser = withContext(Dispatchers.IO) {
+                        val item = requireNotNull(model.library.get(id))
+                        val file = item.file
+                        if (file != null) Transfers.share(this@MainActivity, id, file, item.mime ?: "application/octet-stream", item.filenames.firstOrNull())
+                        else {
+                            val source = item.sources.firstOrNull()
+                            val text = listOfNotNull(source?.text, source?.url, item.description).filter(String::isNotBlank)
+                                .distinct().joinToString("\n").ifBlank { item.title }
+                            Transfers.shareText(this@MainActivity, id, text)
+                        }
+                    }
+                    startActivity(chooser)
+                } catch (error: CancellationException) { throw error }
+                catch (_: Exception) { model.message = getString(R.string.share_failed) }
+                finally { preparingOriginal = false }
+            }
+        }
         BackHandler(enabled = page != "library") { back() }
 
         val note = model.message
@@ -125,11 +153,17 @@ class MainActivity : ComponentActivity() {
             if (page == "library") {
                 saved.SaveableStateProvider("library-${model.restoreGeneration}") {
                     LibraryScreen(model.library, model.revision, onImport = { menu = "import" },
-                        onBackup = { menu = "backup" }, onShare = { itemId = it; page = "share" },
+                        onBackup = { menu = "backup" }, onShare = ::shareOriginal,
+                        preferences = preferences, onSettings = { page = "settings" },
+                        openRemixId = remixResult, onRemixOpened = { remixResult = 0L },
+                        onConvert = { itemId = it; page = "share" },
                         onEdit = { itemId = it; page = "edit" }, onAttach = { launchPicker(false, it) },
                         redirect = model.redirectedItem, indexProgress = model.indexProgress,
                         indexing = model.indexing, onIndex = { model.indexImages(includeExisting = true) })
                 }
+            } else if (page == "settings") {
+                SettingsScreen(preferences, applicationContext, ::back,
+                    onIndex = { menu = "image_text" }, onBackup = { menu = "backup" })
             } else {
                 var item by remember(page, itemId) { mutableStateOf<Item?>(null) }
                 var original by remember(page, itemId) { mutableStateOf<Item?>(null) }
@@ -164,13 +198,14 @@ class MainActivity : ComponentActivity() {
                 if (selected == null || base == null) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
                 } else if (page == "edit" && base.file != null) {
-                    EditorScreen(base.file, base.mime ?: "application/octet-stream", selected.recipe,
+                    val canEditRecipe = selected.parentId == base.id
+                    EditorScreen(base.file, base.mime ?: "application/octet-stream", selected.recipe.takeIf { canEditRecipe },
                         onSave = { recipe, rendered, mime ->
-                            val editingVersion = selected.parentId != null
+                            val editingVersion = canEditRecipe
                             val title = if (editingVersion) selected.title else getString(R.string.remix_title, selected.title)
-                            model.library.saveRemix(base.id, title, recipe, rendered, mime,
+                            val result = model.library.saveRemix(base.id, title, recipe, rendered, mime,
                                 if (editingVersion) selected.id else null)
-                            withContext(Dispatchers.Main) { model.refresh(); model.indexImages() }
+                            withContext(Dispatchers.Main) { remixResult = result; model.refresh(); model.indexImages() }
                         }, onBack = ::back)
                 } else if (page == "share" && selected.file != null) {
                     var preparing by remember(selected.id) { mutableStateOf(false) }
@@ -192,7 +227,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                    }, onBack = ::back)
+                    }, onBack = ::back, preferMessaging = preferences.preferMessaging)
                     if (preparing) Busy(R.string.preparing)
                 } else {
                     LaunchedEffect(Unit) { model.message = getString(R.string.file_unavailable); back() }
@@ -201,7 +236,10 @@ class MainActivity : ComponentActivity() {
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding())
         }
 
+        if (preparingOriginal) Busy(R.string.preparing)
         when (menu) {
+            "image_text" -> IndexDialog(model.indexProgress, model.indexing, { menu = null },
+                { model.indexImages(includeExisting = true) })
             "import" -> Choices(R.string.add_media, R.string.pick_photos, R.string.pick_files,
                 onFirst = { menu = null; launchPicker(true) }, onSecond = { menu = null; launchPicker(false) }, close = { menu = null })
             "backup" -> Choices(R.string.library_backup, R.string.create_backup, R.string.restore_backup,

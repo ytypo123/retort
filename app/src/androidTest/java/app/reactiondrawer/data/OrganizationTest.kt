@@ -70,36 +70,63 @@ class OrganizationTest {
         assertNotNull(restored.get(other))
     }
 
-    @Test fun restoreVersionOneBackupClearsCollectionsAndPreservesMetadata() {
+    @Test fun manualCollectionCanAlsoIncludeTagsAndFilenamesSurviveDeduplication() {
+        val local = caption("Weekend.png", "Same content")
+        val another = File(root, "From chat.png").also { local.copyTo(it) }
+        val id = library.importImage(Uri.fromFile(local), Source(title = "User-facing title"))
+        assertEquals(id, library.importImage(Uri.fromFile(another), Source(title = "Another context")))
+        assertEquals(setOf("Weekend.png", "From chat.png"), library.get(id)!!.filenames.toSet())
+        val pinned = library.importLink(Source(title = "Pinned"))
+        val collection = library.createCollection("Hybrid", members = setOf(pinned))
+        library.setCollectionRule(collection, "series:*")
+        assertEquals(1, library.searchPage(collectionId = collection).total)
+        library.addTags(setOf(id), setOf("series:test"))
+        assertEquals(2, library.searchPage(collectionId = collection).total)
+        assertEquals(id, library.searchPage(query = "filename:weekend").items.single().id)
+        val restored = library("hybrid-backup")
+        restored.restore(ByteArrayOutputStream().also(library::backup).toByteArray().inputStream())
+        assertEquals(2, restored.searchPage(collectionId = collection).total)
+        assertEquals(library.get(id)!!.filenames, restored.get(id)!!.filenames)
+        restored.setCollectionRule(collection, "")
+        assertEquals(pinned, restored.searchPage(collectionId = collection).items.single().id)
+    }
+
+    @Test fun restoreVersionOneAndTwoBackupsWithMetadata() {
         val id = library.importLink(Source(title = "Archived", url = "https://example.org/old"))
         library.update(id, "Archived", "A note from v0.1", setOf("reaction:surprise"))
         library.recordShare(id, "old-share")
+        val group = library.createCollection("Saved v0.2 collection", members = setOf(id))
         val bytes = ByteArrayOutputStream().also(library::backup).toByteArray()
-        val v1Bytes = ByteArrayOutputStream()
-        ZipInputStream(bytes.inputStream()).use { input ->
-            ZipOutputStream(v1Bytes).use { output ->
-                while (true) {
-                    val entry = input.nextEntry ?: break
-                    output.putNextEntry(ZipEntry(entry.name))
-                    if (entry.name == "library.json") {
-                        val manifest = JSONObject(input.readBytes().toString(Charsets.UTF_8))
-                        manifest.put("version", 1)
-                        val tables = manifest.getJSONObject("tables")
-                        listOf("collections", "collection_members", "dismissed_suggestions", "similarity_dismissals")
-                            .forEach(tables::remove)
-                        output.write(manifest.toString().toByteArray())
-                    } else input.copyTo(output)
-                    output.closeEntry()
+
+        for (version in listOf(1, 2)) {
+            val older = ByteArrayOutputStream()
+            ZipInputStream(bytes.inputStream()).use { input ->
+                ZipOutputStream(older).use { output ->
+                    while (true) {
+                        val entry = input.nextEntry ?: break
+                        output.putNextEntry(ZipEntry(entry.name))
+                        if (entry.name == "library.json") {
+                            val manifest = JSONObject(input.readBytes().toString(Charsets.UTF_8))
+                            manifest.put("version", version)
+                            val tables = manifest.getJSONObject("tables")
+                            val v3Only = listOf("filenames", "removed_originals", "collection_rules")
+                            val v2Only = listOf("collections", "collection_members", "dismissed_suggestions", "similarity_dismissals")
+                            (v3Only + if (version == 1) v2Only else emptyList()).forEach(tables::remove)
+                            output.write(manifest.toString().toByteArray())
+                        } else input.copyTo(output)
+                        output.closeEntry()
+                    }
                 }
             }
+            val restored = library("legacy-$version")
+            restored.restore(older.toByteArray().inputStream())
+            if (version == 1) assertTrue(restored.collections().isEmpty())
+            else assertEquals(id, restored.searchPage(collectionId = group).items.single().id)
+            val item = requireNotNull(restored.get(id))
+            assertEquals("A note from v0.1", item.description)
+            assertEquals(listOf("reaction:surprise"), item.tags)
+            assertEquals(1, item.shareCount)
         }
-        library.createCollection("Discarded when restoring", members = setOf(id))
-        library.restore(v1Bytes.toByteArray().inputStream())
-        assertTrue(library.collections().isEmpty())
-        val restored = requireNotNull(library.get(id))
-        assertEquals("A note from v0.1", restored.description)
-        assertEquals(listOf("reaction:surprise"), restored.tags)
-        assertEquals(1, restored.shareCount)
     }
 
     @Test fun bundledRecognitionFeedsSearchAndReviewWithoutEditingMetadata() {

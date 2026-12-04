@@ -204,7 +204,7 @@ object Transfers {
     }
 
     /** Makes a read-only share snapshot. Call on a worker thread, then launch the returned chooser. */
-    fun share(context: Context, id: Long, file: File, mime: String): Intent {
+    fun share(context: Context, id: Long, file: File, mime: String, filename: String? = null): Intent {
         val root = File(context.cacheDir, "shares")
         val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(3)
         root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
@@ -213,7 +213,9 @@ object Transfers {
         try {
             val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
                 ?: file.extension.takeIf { it.matches(Regex("[A-Za-z0-9]{1,12}")) }
-            val snapshot = File(dir, if (extension == null) "reaction" else "reaction.$extension")
+            val stem = filename?.substringAfterLast('/')?.substringAfterLast('\\')?.substringBeforeLast('.')
+                ?.filterNot { it.isISOControl() }?.trim(' ', '.')?.take(60)?.takeIf(String::isNotBlank) ?: "reaction"
+            val snapshot = File(dir, if (extension == null) stem else "$stem.$extension")
             file.copyTo(snapshot)
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.shares", snapshot)
             val send = Intent(Intent.ACTION_SEND).apply {

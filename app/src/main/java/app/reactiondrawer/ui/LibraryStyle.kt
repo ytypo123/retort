@@ -60,6 +60,8 @@ internal fun tagColor(tag: String): Color = when (tag.substringBefore(':', "").l
 
 internal enum class Glyph(val path: String) {
     Drawer("M3 10 L5 4 H19 L21 10 V20 H3 Z M3 11 H8 L9 14 H15 L16 11 H21"),
+    Menu("M3 6 H21 M3 12 H21 M3 18 H21"),
+    Trash("M4 6 H20 M9 6 V3 H15 V6 M6 6 L7 21 H17 L18 6 M10 10 V17 M14 10 V17"),
     Folder("M3 6 H10 L12 8 H21 V19 H3 Z"),
     Inbox("M3 13 L7 5 H17 L21 13 V19 H3 Z M3 13 H8 L10 16 H14 L16 13 H21"),
     Down("M8 10 L12 14 L16 10"),

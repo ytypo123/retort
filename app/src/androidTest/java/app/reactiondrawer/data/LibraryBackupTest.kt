@@ -91,7 +91,7 @@ class LibraryBackupTest {
             altered { it.getJSONArray("items").getJSONObject(2).put("mime", "video/mp4") },
             altered { it.getJSONArray("items").getJSONObject(2).put("id", 0) },
             altered { it.getJSONArray("items").getJSONObject(1).put("parentId", JSONObject.NULL).put("recipe", JSONObject.NULL) },
-            zip(original + ("library.json" to String(manifest).replace("\"version\":2", "\"version\":9").toByteArray())),
+            zip(original + ("library.json" to String(manifest).replace("\"version\":3", "\"version\":9").toByteArray())),
             zip(original).copyOf(20)
         )
         for (bad in badArchives) {

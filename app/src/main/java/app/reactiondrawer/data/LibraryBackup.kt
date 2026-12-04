@@ -32,11 +32,16 @@ internal object LibraryBackup {
         Table("item_tags", listOf("itemId", "name"), "itemId,name"),
         Table("share_events", listOf("token", "itemId", "sharedAt"), "token")
     )
-    private val tables = versionOne + listOf(
+    private val versionTwo = versionOne + listOf(
         Table("collections", listOf("id", "name", "search"), "id"),
         Table("collection_members", listOf("collectionId", "itemId"), "collectionId,itemId"),
         Table("dismissed_suggestions", listOf("itemId"), "itemId"),
         Table("similarity_dismissals", listOf("firstId", "secondId"), "firstId,secondId")
+    )
+    private val tables = versionTwo + listOf(
+        Table("filenames", listOf("itemId", "name"), "itemId,name"),
+        Table("removed_originals", listOf("itemId"), "itemId"),
+        Table("collection_rules", listOf("collectionId", "tag"), "collectionId")
     )
     private val integerColumns = setOf("id", "dateAdded", "inbox", "parentId", "itemId", "sharedAt", "collectionId", "firstId", "secondId")
     private val nullableColumns = setOf("hash", "mime", "parentId", "recipe", "search")
@@ -48,7 +53,7 @@ internal object LibraryBackup {
             try {
                 zip.putNextEntry(ZipEntry(MANIFEST))
                 val writer = JsonWriter(zip.writer(Charsets.UTF_8))
-                writer.beginObject().name("format").value(FORMAT).name("version").value(2L)
+                writer.beginObject().name("format").value(FORMAT).name("version").value(3L)
                 writer.name("tables").beginObject()
                 for (table in tables) {
                     writer.name(table.name).beginArray()
@@ -147,12 +152,23 @@ internal object LibraryBackup {
                     WHERE c.search IS NOT NULL LIMIT 1""").use {
                     validate(!it.moveToFirst(), "Smart collections cannot contain manual members")
                 }
+                db.query("""SELECT 1 FROM removed_originals r JOIN items i ON i.id = r.itemId
+                    WHERE i.hash IS NOT NULL OR i.parentId IS NOT NULL OR i.inbox != 0
+                    OR NOT EXISTS (SELECT 1 FROM items child WHERE child.parentId = i.id) LIMIT 1""").use {
+                    validate(!it.moveToFirst(), "Invalid removed original")
+                }
+                db.query("""SELECT 1 FROM collection_rules r JOIN collections c ON c.id = r.collectionId
+                    WHERE c.search IS NOT NULL LIMIT 1""").use {
+                    validate(!it.moveToFirst(), "Invalid manual collection rule")
+                }
                 db.query("PRAGMA foreign_key_check").use { validate(!it.moveToFirst(), "Broken item reference") }
                 db.query("""SELECT i.id FROM items i LEFT JOIN items parent ON parent.id = i.parentId
                     WHERE (i.hash IS NULL) != (i.mime IS NULL)
                       OR (i.parentId IS NULL) != (i.recipe IS NULL)
                       OR (i.parentId IS NOT NULL AND (i.hash IS NULL OR i.mime NOT LIKE 'image/%'
-                          OR parent.hash IS NULL OR parent.mime NOT LIKE 'image/%' OR parent.parentId IS NOT NULL))
+                          OR ((parent.hash IS NULL OR parent.mime NOT LIKE 'image/%')
+                            AND parent.id NOT IN (SELECT itemId FROM removed_originals))
+                          OR parent.parentId IS NOT NULL))
                     LIMIT 1""").use { validate(!it.moveToFirst(), "Invalid original or remix reference") }
                 db.query("""SELECT hash FROM items WHERE parentId IS NULL AND hash IS NOT NULL
                     GROUP BY hash HAVING COUNT(*) > 1 LIMIT 1""").use {
@@ -203,7 +219,8 @@ internal object LibraryBackup {
         reader.endObject()
         val required = when (version) {
             "1" -> versionOne
-            "2" -> tables
+            "2" -> versionTwo
+            "3" -> tables
             else -> throw IOException("Unsupported backup version")
         }
         validate(present == required.map { it.name }.toSet(), "Incomplete table set")

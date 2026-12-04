@@ -5,6 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -142,6 +145,7 @@ fun EditorScreen(
     }
     val recipe = remember(encoded) { runCatching { EditRecipe.fromJson(encoded) }.getOrNull() }
     var captionMode by rememberSaveable { mutableStateOf(false) }
+    var showPreview by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }
     var loadError by remember(original) { mutableStateOf(false) }
@@ -182,17 +186,25 @@ fun EditorScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val metadata = sourceInfo?.let { stringResource(R.string.editor_source_info, originalMime, it.width, it.height) }
-            EditorPreview(preview, stringResource(R.string.editor_source_preview),
-                busy = !loadError && preview == null && recipe != null, info = metadata)
+            val source = base
+            if (!captionMode && !showPreview && recipe != null && source != null) {
+                CropHandles(source, recipe, !saving, ::change)
+                metadata?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+            } else {
+                EditorPreview(preview, stringResource(R.string.editor_source_preview),
+                    busy = !loadError && preview == null && recipe != null, info = metadata)
+            }
             if (recipe == null || loadError) {
                 Text(stringResource(if (recipe == null) R.string.editor_invalid_recipe else R.string.editor_unavailable),
                     color = MaterialTheme.colorScheme.error)
             } else if (base != null) {
                 val decoded = base!!
                 EditorChoices {
-                    EditorChoice(!captionMode, { captionMode = false }, { Text(stringResource(R.string.editor_crop)) }, enabled = !saving)
-                    EditorChoice(captionMode, { captionMode = true }, { Text(stringResource(R.string.editor_caption)) }, enabled = !saving)
-                    OutlinedButton({ change(recipe.copy(turns = (recipe.turns + 1) % 4)) }, enabled = !saving,
+                    EditorChoice(!captionMode && !showPreview, { captionMode = false; showPreview = false }, { Text(stringResource(R.string.editor_crop)) }, enabled = !saving)
+                    EditorChoice(captionMode, { captionMode = true; showPreview = false }, { Text(stringResource(R.string.editor_caption)) }, enabled = !saving)
+                    EditorChoice(showPreview, { captionMode = false; showPreview = !showPreview },
+                        { Text(stringResource(R.string.daily_edit_preview)) }, enabled = !saving)
+                    OutlinedButton({ change(recipe.copy(turns = (recipe.turns + 1) % 4)); showPreview = true; captionMode = false }, enabled = !saving,
                         shape = RoundedCornerShape(2.dp), contentPadding = PaddingValues(horizontal = 12.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Text(stringResource(R.string.editor_rotate))
@@ -219,12 +231,7 @@ fun EditorScreen(
                             EditorChoice(recipe == cropped, { change(cropped) }, { Text(stringResource(label)) }, enabled = !saving)
                         }
                     }
-                    CropRange(stringResource(R.string.editor_horizontal), recipe.left, recipe.right, !saving) {
-                        change(recipe.copy(left = it.start, right = it.endInclusive))
-                    }
-                    CropRange(stringResource(R.string.editor_vertical), recipe.top, recipe.bottom, !saving) {
-                        change(recipe.copy(top = it.start, bottom = it.endInclusive))
-                    }
+                    Text(stringResource(R.string.daily_crop_hint), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (saveError) Text(stringResource(R.string.editor_save_error), color = MaterialTheme.colorScheme.error)
@@ -263,19 +270,76 @@ private fun centeredCrop(recipe: EditRecipe, base: Bitmap, aspect: Float): EditR
         right = (1 + width) / 2, bottom = (1 + height) / 2)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class CropFrame(val origin: Offset, val size: Size) {
+    fun point(x: Float, y: Float) = origin + Offset(x * size.width, y * size.height)
+}
+
+private fun cropFrame(canvas: Size, image: Bitmap): CropFrame {
+    val scale = minOf(canvas.width / image.width, canvas.height / image.height)
+    val imageSize = Size(image.width * scale, image.height * scale)
+    return CropFrame(Offset((canvas.width - imageSize.width) / 2, (canvas.height - imageSize.height) / 2), imageSize)
+}
+
 @Composable
-private fun CropRange(label: String, start: Float, end: Float, enabled: Boolean,
-    onChange: (ClosedFloatingPointRange<Float>) -> Unit) {
-    Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.editor_crop_range, (start * 100).roundToInt(), (end * 100).roundToInt()),
-                style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.primary)
+private fun CropHandles(image: Bitmap, recipe: EditRecipe, enabled: Boolean, onChange: (EditRecipe) -> Unit) {
+    val current by rememberUpdatedState(recipe)
+    val update by rememberUpdatedState(onChange)
+    val accent = MaterialTheme.colorScheme.primary
+    val caption = stringResource(R.string.daily_crop_hint)
+    Box(Modifier.fillMaxWidth().height(290.dp).background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        .semantics { contentDescription = caption }) {
+        Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        Canvas(Modifier.matchParentSize().pointerInput(image, enabled) {
+            if (!enabled) return@pointerInput
+            val frame = cropFrame(Size(size.width.toFloat(), size.height.toFloat()), image)
+            var handle = -1
+            var working = current
+            detectDragGestures(onDragStart = { start ->
+                working = current
+                val corners = listOf(frame.point(working.left, working.top), frame.point(working.right, working.top),
+                    frame.point(working.left, working.bottom), frame.point(working.right, working.bottom))
+                val nearest = corners.indices.minBy { (corners[it] - start).getDistance() }
+                val inside = start.x in corners.first().x..corners.last().x && start.y in corners.first().y..corners.last().y
+                handle = when {
+                    (corners[nearest] - start).getDistance() <= 36.dp.toPx() -> nearest
+                    inside -> 4
+                    else -> -1
+                }
+            }) { change, drag ->
+                if (handle < 0) return@detectDragGestures
+                change.consume()
+                val dx = drag.x / frame.size.width
+                val dy = drag.y / frame.size.height
+                val r = working
+                val minimum = .01f
+                working = if (handle == 4) {
+                    val shiftX = dx.coerceIn(-r.left, 1f - r.right)
+                    val shiftY = dy.coerceIn(-r.top, 1f - r.bottom)
+                    r.copy(left = r.left + shiftX, right = r.right + shiftX, top = r.top + shiftY, bottom = r.bottom + shiftY)
+                } else {
+                    val left = if (handle % 2 == 0) (r.left + dx).coerceIn(0f, maxOf(0f, r.right - minimum)) else r.left
+                    val right = if (handle % 2 == 1) (r.right + dx).coerceIn(minOf(1f, r.left + minimum), 1f) else r.right
+                    val top = if (handle < 2) (r.top + dy).coerceIn(0f, maxOf(0f, r.bottom - minimum)) else r.top
+                    val bottom = if (handle >= 2) (r.bottom + dy).coerceIn(minOf(1f, r.top + minimum), 1f) else r.bottom
+                    r.copy(left = left, right = right, top = top, bottom = bottom)
+                }
+                update(working)
+            }
+        }) {
+            val frame = cropFrame(size, image)
+            val topLeft = frame.point(recipe.left, recipe.top)
+            val bottomRight = frame.point(recipe.right, recipe.bottom)
+            val right = frame.origin.x + frame.size.width
+            val bottom = frame.origin.y + frame.size.height
+            val mask = androidx.compose.ui.graphics.Color.Black.copy(alpha = .56f)
+            drawRect(mask, frame.origin, Size(frame.size.width, topLeft.y - frame.origin.y))
+            drawRect(mask, Offset(frame.origin.x, bottomRight.y), Size(frame.size.width, bottom - bottomRight.y))
+            drawRect(mask, Offset(frame.origin.x, topLeft.y), Size(topLeft.x - frame.origin.x, bottomRight.y - topLeft.y))
+            drawRect(mask, Offset(bottomRight.x, topLeft.y), Size(right - bottomRight.x, bottomRight.y - topLeft.y))
+            drawRect(accent, topLeft, Size(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y), style = Stroke(2.dp.toPx()))
+            for (point in listOf(topLeft, bottomRight, Offset(topLeft.x, bottomRight.y), Offset(bottomRight.x, topLeft.y))) {
+                drawCircle(accent, 7.dp.toPx(), point)
+            }
         }
-        RangeSlider(value = start..end, onValueChange = {
-            if (it.endInclusive - it.start >= .01f) onChange(it)
-        }, enabled = enabled, modifier = Modifier.semantics { contentDescription = label })
     }
 }

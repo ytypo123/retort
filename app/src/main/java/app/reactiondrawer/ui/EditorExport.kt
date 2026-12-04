@@ -33,9 +33,9 @@ private enum class ShareMode(val label: Int, val hint: Int) {
 }
 
 @Composable
-fun ExportScreen(source: File, mime: String, onShare: (File, String) -> Unit, onBack: () -> Unit) {
+fun ExportScreen(source: File, mime: String, onShare: (File, String) -> Unit, onBack: () -> Unit, preferMessaging: Boolean = false) {
     val context = LocalContext.current
-    var mode by rememberSaveable(source.path) { mutableStateOf(ShareMode.Original) }
+    var mode by rememberSaveable(source.path) { mutableStateOf(if (preferMessaging) ShareMode.Messaging else ShareMode.Custom) }
     var format by rememberSaveable { mutableStateOf(OutputFormat.JPEG) }
     var edge by rememberSaveable { mutableIntStateOf(1280) }
     var quality by rememberSaveable { mutableIntStateOf(85) }
