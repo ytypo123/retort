@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,9 +44,10 @@ fun DrawerTheme(content: @Composable () -> Unit) {
         shapes = Shapes(
             extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(3.dp),
             medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(5.dp), extraLarge = RoundedCornerShape(6.dp)
-        ),
-        content = content
-    )
+        )
+    ) {
+        CompositionLocalProvider(LocalContentColor provides catalogColors.onBackground, content = content)
+    }
 }
 
 @Composable
