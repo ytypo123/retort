@@ -632,17 +632,17 @@ private fun SearchBarRow(query: String, focus: FocusManager, active: Boolean, on
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val hint = stringResource(R.string.lib_search)
             BasicTextField(
-                query, onQuery, modifier = Modifier.weight(1f).height(46.dp).semantics { contentDescription = hint },
+                query, onQuery, modifier = Modifier.weight(1f).heightIn(min = 46.dp).semantics { contentDescription = hint },
                 singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 decorationBox = { field ->
-                    Row(Modifier.fillMaxSize().padding(vertical = 3.dp).clip(MaterialTheme.shapes.small)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).heightIn(min = 40.dp).clip(MaterialTheme.shapes.small)
                         .background(MaterialTheme.colorScheme.background).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
                         .padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Mark(Glyph.Search, modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        Box(Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 2.dp)) {
                             if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             field()
                         }
