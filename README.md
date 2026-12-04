@@ -6,13 +6,15 @@ Retort is a free, offline Android library for reaction images, GIFs, videos, and
 
 ## Install
 
-Use Android 9 (API 28) or later. Download the `.apk` under **Assets** on the release page and open it on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Under **Assets** on the release page, choose the smaller `arm64-v8a` APK for a phone that supports 64-bit ARM apps, or choose the `universal` APK if you are unsure. Open the downloaded APK on your device. If Android prompts you, allow the app opening the APK to install it.
 
 ```sh
-adb install -r Retort-0.5.3.apk
+adb install -r Retort-0.5.4-universal.apk
 ```
 
-Install the signed APK over v0.5.2 to keep your library. To move to another phone or switch between development and release builds, [save a backup and restore it](#back-up-or-move-phones). Uninstalling clears the app’s private library. English is the default. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
+Install either compatible signed APK over v0.5.3 to keep your library. To move to another phone or switch between development and release builds, [save a backup and restore it](#back-up-or-move-phones). Uninstalling clears the app’s private library. English is the default. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
+
+To follow GitHub releases from your phone, add `https://github.com/ytypo123/retort` in [Obtainium](https://github.com/ImranR98/Obtainium). Use the APK filter to match `arm64-v8a` or `universal`, depending on which APK you want to install.
 
 ## Get started
 
@@ -72,7 +74,7 @@ A ZIP can contain up to 200 items and 512 MiB of media. The format also caps met
 
 Open **Navigation menu → Backup and restore → Save backup**, then choose a destination in the system file picker. On the other phone, install Retort and choose **Restore backup**. Restoring replaces the contents of that library after confirmation. Back up the destination first if you want to keep its current contents.
 
-A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. Version 0.5.3 uses the same library database and backup format as v0.5.2. Backups include originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store your backup somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before replacing the library. Allow extra free space for a temporary copy of the archive and its expanded media.
+A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. Version 0.5.4 uses the same library database and backup format as v0.5.3. Backups include originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store your backup somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before replacing the library. Allow extra free space for a temporary copy of the archive and its expanded media.
 
 ## Build and test
 
@@ -96,7 +98,7 @@ For a signed release, set the following variables in the build environment and r
 | `RD_STORE_PASSWORD` | Keystore password |
 | `RD_KEY_PASSWORD` | Key password |
 
-Find the signed APK in `app/build/outputs/apk/release/app-release.apk`. Keep the signing key and passwords in private storage. Builds without signing configuration produce an unsigned release.
+Find the signed APK in `app/build/outputs/apk/release/app-release.apk`. To produce both the ARM64 and universal APKs, run `./gradlew assembleRelease -PretortReleaseApks=true`. The two files are named `app-arm64-v8a-release.apk` and `app-universal-release.apk` in the same folder. Keep the signing key and passwords in private storage. Builds without signing configuration produce unsigned releases.
 
 GitHub Actions runs unit tests and lint and publishes a debug APK on branch pushes. Pull requests, tags, and manual runs also run the full Android device suite. New commits cancel older runs for the same branch or pull request. For signed builds on tags or manual runs, set the three alias/password secrets above and `RD_KEYSTORE_BASE64` containing the encoded keystore.
 
