@@ -4,10 +4,10 @@ Retort is a free, offline Android library for reaction images, GIFs, videos, and
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **Retort-0.5.0.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Open the signed **Retort-0.5.1.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r Retort-0.5.0.apk
+adb install -r Retort-0.5.1.apk
 ```
 
 Retort was previously named Reaction Drawer. Install the signed APK over your existing copy to keep your library. The application ID and backup format still support upgrades from Reaction Drawer. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
@@ -50,7 +50,7 @@ Open a GIF or MP4 and choose **Convert & share**. Set the start time, clip lengt
 
 Open a media item and choose **Export library items**, or long-press gallery tiles and use the share icon on the selection bar. The portable ZIP contains media and a versioned `transfer.json` manifest. For a single PNG or MP4, you can also embed the selected metadata in a copy. By default, the export includes manual tags. You can opt in to titles and descriptions, source links and text, or original filenames. Existing EXIF and other metadata embedded by the source file may remain. A messaging app may rewrite a PNG and remove its embedded metadata.
 
-Open an item's details and tap **Share tagged PNG** or **Share tagged MP4**. Review the metadata fields, then tap **Choose app**. If the receiving app offers file or document attachments, use that option to preserve the original file and tags.
+Open an item's details and tap **Share tagged PNG** or **Share tagged MP4**. Retort embeds manual tags and opens the Android share sheet. Use **Export library items** if you want to include other fields or save a copy. If the receiving app offers file or document attachments, use that option to preserve the original file and tags.
 
 Tagged MP4 adds a Retort metadata box to a playable copy without re-encoding any tracks. Retort removes that box on explicit transfer import so it can match the exact original file hash. Tagged MP4 supports MP4 containers up to 512 MiB with explicit top-level box lengths. Use the ZIP for other video formats or MP4 files that cannot accept an appended box.
 

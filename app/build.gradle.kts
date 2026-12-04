@@ -12,8 +12,8 @@ android {
         applicationId = "app.reactiondrawer"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.5.0"
+        versionCode = 9
+        versionName = "0.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val keyPath = providers.environmentVariable("RD_KEYSTORE").orNull

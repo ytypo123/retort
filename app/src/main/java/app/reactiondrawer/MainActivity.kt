@@ -29,6 +29,7 @@ import app.reactiondrawer.data.Item
 import app.reactiondrawer.transfer.Transfers
 import app.reactiondrawer.transfer.MediaTransfer
 import app.reactiondrawer.transfer.TransferFormat
+import app.reactiondrawer.transfer.TransferOptions
 import app.reactiondrawer.ui.DrawerTheme
 import app.reactiondrawer.ui.EditorScreen
 import app.reactiondrawer.ui.ExportScreen
@@ -129,8 +130,6 @@ class MainActivity : ComponentActivity() {
         var itemId by rememberSaveable { mutableLongStateOf(0L) }
         var preparingOriginal by remember { mutableStateOf(false) }
         var menu by rememberSaveable { mutableStateOf<String?>(null) }
-        var taggedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
-        var taggedFormat by rememberSaveable { mutableStateOf(TransferFormat.PNG) }
         var transferIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
         var sharingExport by remember { mutableStateOf(false) }
         val saved = rememberSaveableStateHolder()
@@ -178,8 +177,9 @@ class MainActivity : ComponentActivity() {
                         openRemixId = remixResult, onRemixOpened = { remixResult = 0L },
                         onConvert = { itemId = it; page = "share" },
                         onTransfer = { transferIds = it }, onShareTagged = { id, format ->
-                            taggedFormat = format
-                            taggedItemId = id
+                            if (model.working == null && model.pendingTaggedShare == null) {
+                                model.createTransfer(listOf(id), TransferOptions(), format, shareImmediately = true)
+                            }
                         },
                         onEdit = { itemId = it; page = "edit" }, onAttach = { launchPicker(false, it) },
                         redirect = model.redirectedItem, indexProgress = model.indexProgress,
@@ -278,12 +278,6 @@ class MainActivity : ComponentActivity() {
                 onFirst = { menu = null; createBackup.launch("ReactionDrawer-backup.zip") },
                 onSecond = { menu = null; pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                 close = { menu = null })
-        }
-        taggedItemId?.let { id ->
-            TransferOptionsDialog(1, taggedFormat, close = { taggedItemId = null }, shareImmediately = true) { options, format ->
-                taggedItemId = null
-                model.createTransfer(listOf(id), options, format, shareImmediately = true)
-            }
         }
         if (model.pendingTaggedShare != null && model.working == null) {
             LaunchedEffect(model.pendingTaggedShare) {
