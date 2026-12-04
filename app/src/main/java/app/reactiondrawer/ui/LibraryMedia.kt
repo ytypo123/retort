@@ -67,7 +67,7 @@ private var thumbnailWrites = 0
 private fun diskThumbnail(dir: File, file: File, mime: String?): Bitmap? {
     // The filename is the immutable SHA-256 of the managed media blob.
     val target = File(dir, "${file.name}.webp")
-    BitmapFactory.decodeFile(target.path)?.let {
+    target.takeIf(File::isFile)?.let { BitmapFactory.decodeFile(it.path) }?.let {
         target.setLastModified(System.currentTimeMillis())
         return it
     }

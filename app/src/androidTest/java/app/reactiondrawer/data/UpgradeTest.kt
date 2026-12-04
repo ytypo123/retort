@@ -56,16 +56,17 @@ class UpgradeTest {
                         old.execSQL("INSERT INTO collection_members(collectionId,itemId) VALUES(5,7)")
                     }
                 }
-                Room.databaseBuilder(context, DrawerDatabase::class.java, databaseName)
-                    .addMigrations(migrateDrawerTo2, migrateDrawerTo3).build().use { database ->
-                        val library = Library(context, database, File(context.cacheDir, "unused"))
-                        val item = requireNotNull(library.get(7L))
-                        assertEquals("Keep this", item.description)
-                        assertEquals(listOf("series:test"), item.tags)
-                        assertEquals(1, item.shareCount)
-                        if (version == 2) assertEquals(item.id, library.searchPage(collectionId = 5).items.single().id)
-                        assertEquals(3, database.openHelper.writableDatabase.version)
-                    }
+                val database = Room.databaseBuilder(context, DrawerDatabase::class.java, databaseName)
+                    .addMigrations(migrateDrawerTo2, migrateDrawerTo3).build()
+                try {
+                    val library = Library(context, database, File(context.cacheDir, "unused"))
+                    val item = requireNotNull(library.get(7L))
+                    assertEquals("Keep this", item.description)
+                    assertEquals(listOf("series:test"), item.tags)
+                    assertEquals(1, item.shareCount)
+                    if (version == 2) assertEquals(item.id, library.searchPage(collectionId = 5).items.single().id)
+                    assertEquals(3, database.openHelper.writableDatabase.version)
+                } finally { database.close() }
             } finally { context.deleteDatabase(databaseName) }
         }
     }

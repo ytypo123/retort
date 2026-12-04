@@ -409,7 +409,7 @@ class Library internal constructor(
     /** The chooser callback supplies one token per launch, so a repeated broadcast counts once. */
     fun recordShare(id: Long, token: String) = synchronized(lock) {
         require(token.isNotBlank())
-        if (dao.item(id) != null) dao.insertShare(ShareEvent(token, id, System.currentTimeMillis()))
+        if (!dao.isRemoved(id) && dao.item(id) != null) dao.insertShare(ShareEvent(token, id, System.currentTimeMillis()))
     }
 
     fun backup(out: OutputStream) = synchronized(lock) {
