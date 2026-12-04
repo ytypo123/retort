@@ -1,16 +1,26 @@
 # Retort
 
-Retort is a free, offline Android library for reaction images, GIFs, videos, and the links you save them from. The dark thumbnail browser keeps search, tag filters, and Inbox review within reach. Each item has its own description, tags, source history, and share history. Version 0.5 uses Kotlin, Jetpack Compose, and a local Room/SQLite database. The application ID is `app.reactiondrawer`.
+Retort is a free, offline Android library for reaction images, GIFs, videos, and links. Organize media with tags, descriptions, and saved searches, then find and share it from one library.
+
+[Download the latest signed APK](https://github.com/ytypo123/retort/releases/latest) · [Report a bug or request a feature](https://github.com/ytypo123/retort/issues)
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **Retort-0.5.2.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Download the `.apk` under **Assets** on the release page and open it on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r Retort-0.5.2.apk
+adb install -r Retort-0.5.3.apk
 ```
 
-Retort was previously named Reaction Drawer. Install the signed APK over your existing copy to keep your library. The application ID and backup format still support upgrades from Reaction Drawer. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
+Install the signed APK over v0.5.2 to keep your library. To move to another phone or switch between development and release builds, [save a backup and restore it](#back-up-or-move-phones). Uninstalling clears the app’s private library. English is the default. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
+
+## Get started
+
+1. Tap **Import** in the library or share a photo, GIF, or video to Retort from another app.
+2. Open an item, choose **Edit details**, and add a tag such as `reaction:surprise`.
+3. Search for the tag in **Library**, or use **Search filters** to include it.
+
+To try a prepared set, [download the optional Example library](https://github.com/ytypo123/retort/releases/download/test-library-v1/Retort-Test-Library-20.zip) and choose **Import → Import transfer or tagged media**. Open **Navigation menu → Library views → Example** to browse it.
 
 ## Use your drawer
 
@@ -42,8 +52,6 @@ Open **Navigation menu → Library views** to switch between **All media**, **Ex
 - **Suggestions.** Available suggestions appear in an item's details. They reuse your existing tags based on words in image text or supplied source context. A blank description can be filled from recognized text or source text. Review, edit, or dismiss suggestions before adding them to your metadata.
 - **Similar images.** Use **Duplicates** in the navigation drawer to scan indexed still images, or choose **Review similar images** on an item with a candidate. Retort compares still-image fingerprints, approximate aspect ratios, and recognized captions. Review the pair, group it in a manual collection, or dismiss the match. Similarity can miss variants or flag unrelated images, especially when text recognition misses a caption.
 
-A v0.4 APK signed with the release key updates v0.1, v0.2, or v0.3 in place. Android migrates older databases on first use. v0.4 uses the same database and backup format as v0.3 and can restore earlier backups. Version 3 backups include filenames, collection rules, and remix relationships along with the media and library metadata. The image text and thumbnail caches regenerate locally.
-
 ## Animation conversion
 
 Open a GIF or MP4 and choose **Convert & share**. Set the start time, clip length, output size, and frame rate. **Prepare clip** creates a copy and reports its size. **Choose app** opens the Android share sheet. Clips can cover up to 10 seconds at 5, 10, or 15 frames per second, with a longest edge up to 640 pixels. GIF to MP4 uses H.264 and fills transparent pixels and any alignment padding with white. MP4 to GIF drops audio. Encoder availability and the destination app’s file limits vary by device.
@@ -64,7 +72,7 @@ A ZIP can contain up to 200 items and 512 MiB of media. The format also caps met
 
 Open **Navigation menu → Backup and restore → Save backup**, then choose a destination in the system file picker. On the other phone, install Retort and choose **Restore backup**. Restoring replaces the contents of that library after confirmation. Back up the destination first if you want to keep its current contents.
 
-A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. It includes originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store it somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before committing the replacement. Allow extra free space for a temporary copy of the archive and its expanded media.
+A full backup contains `library.json` and a `media/<sha256>` entry for each distinct stored file. Version 0.5.3 uses the same library database and backup format as v0.5.2. Backups include originals, remixes and recipes, editable metadata, source context, Inbox status, and share events. Store your backup somewhere you trust because its contents are unencrypted. Restore checks the archive and file hashes before replacing the library. Allow extra free space for a temporary copy of the archive and its expanded media.
 
 ## Build and test
 
@@ -98,4 +106,4 @@ Retort requests no Internet or broad photo-library permission. Imports use Andro
 
 Image and video support follows the codecs on the device. Animated GIF/WebP and video share as originals. The still-image editor bounds working resolution to 4 megapixels and 2560 pixels on the longest edge. The messaging preset creates a separate file and preserves the library original. Background folder watching, a starter library, direct peer-to-peer transfer, custom AI endpoints, and online link retrieval are outside this release. The local text recognition engine uses the bundled Tesseract English model. [OCR credits](app/src/main/assets/tessdata/NOTICE). GIF export uses [Square GIF Encoder](https://github.com/square/gifencoder), licensed under Apache 2.0.
 
-Retort is an independently implemented Android app inspired by Hydrus Network. It uses its own database and backup format. Importing Hydrus backups would require a future importer. Retort source is licensed under GPL-3.0. [License](LICENSE) · [Hydrus Network](https://github.com/hydrusnetwork/hydrus)
+Retort is an independently implemented Android app inspired by Hydrus Network. It uses its own database and backup format. Importing Hydrus backups would require a future importer. Retort is licensed under GPL-3.0. Read the license offline under **Settings → About**. [License](LICENSE) · [Hydrus Network](https://github.com/hydrusnetwork/hydrus)

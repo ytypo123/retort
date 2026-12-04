@@ -12,8 +12,8 @@ android {
         applicationId = "app.reactiondrawer"
         minSdk = 28
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.5.2"
+        versionCode = 11
+        versionName = "0.5.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val keyPath = providers.environmentVariable("RD_KEYSTORE").orNull
@@ -37,6 +37,34 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+abstract class BundleRetortLicense : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val licenseFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assetsDirectory: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val target = assetsDirectory.file("licenses/retort-GPL-3.0.txt").get().asFile
+        target.parentFile.mkdirs()
+        licenseFile.get().asFile.copyTo(target, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val capitalizedVariant = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val licenseAssets = tasks.register<BundleRetortLicense>("bundle${capitalizedVariant}RetortLicense") {
+            licenseFile.set(rootProject.layout.projectDirectory.file("LICENSE"))
+            assetsDirectory.set(layout.buildDirectory.dir("generated/retortLicense/${variant.name}"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(licenseAssets, BundleRetortLicense::assetsDirectory)
+    }
+}
+
 ksp { arg("room.schemaLocation", "${projectDir}/schemas") }
 
 dependencies {

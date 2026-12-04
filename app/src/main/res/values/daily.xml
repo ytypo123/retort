@@ -16,6 +16,9 @@
     <string name="daily_about">About</string>
     <string name="daily_version">Retort %s</string>
     <string name="daily_licenses">GPL-3.0. Image text uses Tesseract (Apache 2.0).</string>
+    <string name="daily_view_license">Read the GPL-3.0 license</string>
+    <string name="daily_release_source">Releases and source code</string>
+    <string name="daily_no_browser">No browser is available to open this link.</string>
     <string name="daily_storage">Library media %1$s · Thumbnail cache %2$s</string>
     <string name="daily_menu">Navigation menu</string>
     <string name="daily_bulk_delete">Delete selected items</string>
