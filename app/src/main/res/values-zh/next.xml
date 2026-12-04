@@ -36,4 +36,5 @@
     <string name="next_transfer_ready">导出文件已就绪</string>
     <string name="next_transfer_save">保存副本</string>
     <plurals name="next_transfer_count"><item quantity="other">%d 个媒体项目</item></plurals>
+    <string name="next_share_tagged_png">分享带标签的 PNG</string>
 </resources>

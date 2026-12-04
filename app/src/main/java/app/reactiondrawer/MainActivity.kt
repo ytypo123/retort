@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity() {
         var itemId by rememberSaveable { mutableLongStateOf(0L) }
         var preparingOriginal by remember { mutableStateOf(false) }
         var menu by rememberSaveable { mutableStateOf<String?>(null) }
+        var taggedPngId by rememberSaveable { mutableStateOf<Long?>(null) }
         var transferIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
         var sharingExport by remember { mutableStateOf(false) }
         val saved = rememberSaveableStateHolder()
@@ -173,7 +174,7 @@ class MainActivity : ComponentActivity() {
                         preferences = preferences, onSettings = { page = "settings" },
                         openRemixId = remixResult, onRemixOpened = { remixResult = 0L },
                         onConvert = { itemId = it; page = "share" },
-                        onTransfer = { transferIds = it },
+                        onTransfer = { transferIds = it }, onShareTaggedPng = { taggedPngId = it },
                         onEdit = { itemId = it; page = "edit" }, onAttach = { launchPicker(false, it) },
                         redirect = model.redirectedItem, indexProgress = model.indexProgress,
                         indexing = model.indexing, onIndex = { model.indexImages(includeExisting = true) })
@@ -271,6 +272,22 @@ class MainActivity : ComponentActivity() {
                 onFirst = { menu = null; createBackup.launch("ReactionDrawer-backup.zip") },
                 onSecond = { menu = null; pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                 close = { menu = null })
+        }
+        taggedPngId?.let { id ->
+            TransferOptionsDialog(1, canEmbedPng = true, close = { taggedPngId = null }, taggedPngOnly = true) { options, png ->
+                taggedPngId = null
+                model.createTransfer(listOf(id), options, png, shareTaggedPng = true)
+            }
+        }
+        if (model.pendingTaggedPngShare != null && model.working == null) {
+            LaunchedEffect(model.pendingTaggedPngShare) {
+                val chooser = model.takeTaggedPngShare() ?: return@LaunchedEffect
+                try {
+                    startActivity(chooser)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    model.message = getString(R.string.share_failed)
+                }
+            }
         }
         if (transferIds.isNotEmpty()) {
             val ids = transferIds

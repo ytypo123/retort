@@ -36,4 +36,5 @@
     <string name="next_transfer_ready">Export ready</string>
     <string name="next_transfer_save">Save copy</string>
     <plurals name="next_transfer_count"><item quantity="one">%d media item</item><item quantity="other">%d media items</item></plurals>
+    <string name="next_share_tagged_png">Share tagged PNG</string>
 </resources>

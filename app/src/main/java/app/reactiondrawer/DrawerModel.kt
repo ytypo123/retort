@@ -1,6 +1,7 @@
 package app.reactiondrawer
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +50,8 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
     internal var preparedTransfer by mutableStateOf<PreparedTransfer?>(null)
         private set
     internal var preparedExport by mutableStateOf<PreparedExport?>(null)
+        private set
+    internal var pendingTaggedPngShare by mutableStateOf<Intent?>(null)
         private set
 
     var indexProgress by mutableStateOf<IndexProgress?>(null)
@@ -184,7 +187,7 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
             .filter { it.second > 0 }.joinToString(" · ") { (res, count) -> context.getString(res, count) }
     }
 
-    internal fun createTransfer(ids: List<Long>, options: TransferOptions, png: Boolean) =
+    internal fun createTransfer(ids: List<Long>, options: TransferOptions, png: Boolean, shareTaggedPng: Boolean = false) =
         work(R.string.preparing, R.string.next_transfer_create_failed, updatesLibrary = false) {
             val directory = File(context.cacheDir, "transfer-output").apply { mkdirs() }
             val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
@@ -192,10 +195,17 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
             val file = File.createTempFile("transfer-", if (png) ".png" else ".zip", directory)
             try {
                 file.outputStream().buffered().use { library.writeTransfer(ids, options, png, it) }
-                val export = PreparedExport(file, if (png) "image/png" else "application/zip", ids.singleOrNull())
-                withContext(Dispatchers.Main) {
-                    preparedExport?.file?.delete()
-                    preparedExport = export
+                if (shareTaggedPng) {
+                    check(png)
+                    val chooser = Transfers.share(context, ids.single(), file, "image/png", "reaction-tagged.png")
+                    file.delete()
+                    withContext(Dispatchers.Main) { pendingTaggedPngShare = chooser }
+                } else {
+                    val export = PreparedExport(file, if (png) "image/png" else "application/zip", ids.singleOrNull())
+                    withContext(Dispatchers.Main) {
+                        preparedExport?.file?.delete()
+                        preparedExport = export
+                    }
                 }
             } catch (error: Exception) {
                 file.delete()
@@ -203,6 +213,8 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
             }
             null
         }
+
+    internal fun takeTaggedPngShare(): Intent? = pendingTaggedPngShare.also { pendingTaggedPngShare = null }
 
     internal fun dismissExport() {
         preparedExport?.file?.delete()

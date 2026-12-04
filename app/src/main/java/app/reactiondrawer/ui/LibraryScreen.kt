@@ -58,6 +58,7 @@ internal fun LibraryScreen(
     redirect: Pair<Long, Long>? = null, indexProgress: IndexProgress? = null,
     indexing: Boolean = false, onIndex: () -> Unit = {},
     preferences: DrawerPreferences, onSettings: () -> Unit, onConvert: (Long) -> Unit, onTransfer: (List<Long>) -> Unit,
+    onShareTaggedPng: (Long) -> Unit,
     openRemixId: Long = 0L, onRemixOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -287,6 +288,7 @@ internal fun LibraryScreen(
                             onReview = { mutate(R.string.lib_reviewed) { store.review(setOf(current.id)) } },
                             versions = versions, onParent = { id -> history = history + id },
                             onConvert = { onConvert(current.id) }, onTransfer = { onTransfer(listOf(current.id)) },
+                            onShareTaggedPng = { onShareTaggedPng(current.id) },
                             onCollection = { chooseCollection(listOf(current.id)) },
                             onRemoveMembership = activeCollection?.takeIf { it.search == null }?.let { collection ->
                                 { mutate(R.string.org_members_removed, after = { history = emptyList() }) {

@@ -20,26 +20,29 @@ import app.reactiondrawer.transfer.PreparedTransfer
 import app.reactiondrawer.transfer.TransferOptions
 
 @Composable
-internal fun TransferOptionsDialog(count: Int, canEmbedPng: Boolean, close: () -> Unit, create: (TransferOptions, Boolean) -> Unit) {
+internal fun TransferOptionsDialog(count: Int, canEmbedPng: Boolean, close: () -> Unit,
+    taggedPngOnly: Boolean = false, create: (TransferOptions, Boolean) -> Unit) {
     var tags by rememberSaveable { mutableStateOf(true) }
     var details by rememberSaveable { mutableStateOf(false) }
     var sources by rememberSaveable { mutableStateOf(false) }
     var names by rememberSaveable { mutableStateOf(false) }
     var png by rememberSaveable { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.next_transfer_export)) },
+    val usePng = taggedPngOnly || png
+    AlertDialog(onDismissRequest = close,
+        title = { Text(stringResource(if (taggedPngOnly) R.string.next_share_tagged_png else R.string.next_transfer_export)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(pluralStringResource(R.plurals.next_transfer_count, count, count))
+                if (!taggedPngOnly) Text(pluralStringResource(R.plurals.next_transfer_count, count, count))
                 TransferToggle(R.string.next_transfer_tags, tags) { tags = it }
                 TransferToggle(R.string.next_transfer_details, details) { details = it }
                 TransferToggle(R.string.next_transfer_sources, sources) { sources = it }
                 TransferToggle(R.string.next_transfer_names, names) { names = it }
-                if (canEmbedPng) TransferToggle(R.string.next_transfer_embed, png) { png = it }
-                Text(stringResource(if (png) R.string.next_transfer_png_note else R.string.next_transfer_zip_note))
+                if (canEmbedPng && !taggedPngOnly) TransferToggle(R.string.next_transfer_embed, png) { png = it }
+                Text(stringResource(if (usePng) R.string.next_transfer_png_note else R.string.next_transfer_zip_note))
             }
         },
-        confirmButton = { TextButton(onClick = { create(TransferOptions(tags, details, sources, names), png) }) {
-            Text(stringResource(R.string.next_transfer_prepare))
+        confirmButton = { TextButton(onClick = { create(TransferOptions(tags, details, sources, names), usePng) }) {
+            Text(stringResource(if (taggedPngOnly) R.string.editor_share_action else R.string.next_transfer_prepare))
         } },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel_action)) } })
 }

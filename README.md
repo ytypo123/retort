@@ -4,10 +4,10 @@ Reaction Drawer is a free, offline Android library for reaction images, GIFs, vi
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **ReactionDrawer-0.4.1.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Open the signed **ReactionDrawer-0.4.2.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r ReactionDrawer-0.4.1.apk
+adb install -r ReactionDrawer-0.4.2.apk
 ```
 
 For in-place updates, install a newer APK signed with the same key. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
@@ -50,7 +50,9 @@ Open a GIF or MP4 and choose **Convert & share**. Set the start time, clip lengt
 
 Open a media item and choose **Export library items**, or long-press gallery tiles and use the share icon on the selection bar. The portable ZIP contains media and a versioned `transfer.json` manifest. For a single PNG, you can also embed the selected metadata in a PNG copy. By default, the export includes manual tags. You can opt in to titles and descriptions, source links and text, or original filenames. Existing EXIF and other metadata embedded by the source file may remain. A messaging app may rewrite a PNG and remove its embedded metadata.
 
-Choose **Save copy** or **Share**, then open **Import → Import transfer or tagged PNG** on the receiving device. A ZIP can also arrive through the Android share sheet. Review the metadata to import and confirm. Files with matching SHA-256 receive the selected tags and optional metadata. The merge preserves existing titles and descriptions, filling in blanks. A transferred remix is imported as an independent media item. Transfers omit relationships, collections, automatic tags, and share history. Use library backup for a complete copy.
+For a shortcut, open PNG details and tap **Share tagged PNG**. Review the metadata fields, then tap **Choose app**. If the receiving app offers file or document attachments, use that option to keep the PNG intact.
+
+Choose **Save copy** or **Share** in the full export flow, then open **Import → Import transfer or tagged PNG** on the receiving device. A ZIP can also arrive through the Android share sheet. Review the metadata to import and confirm. Files with matching SHA-256 receive the selected tags and optional metadata. The merge preserves existing titles and descriptions, filling in blanks. A transferred remix is imported as an independent media item. Transfers omit relationships, collections, automatic tags, and share history. Use library backup for a complete copy.
 
 A ZIP can contain up to 200 items and 512 MiB of media. The format also caps metadata field lengths and the manifest size. Folder scans include media made visible by the Android document provider and stop at 10,000 files or 3,000 folders. Folder import runs on demand.
 
