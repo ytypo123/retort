@@ -57,7 +57,7 @@ internal fun LibraryScreen(
     onShare: (Long) -> Unit, onEdit: (Long) -> Unit, onAttach: (Long) -> Unit,
     redirect: Pair<Long, Long>? = null, indexProgress: IndexProgress? = null,
     indexing: Boolean = false, onIndex: () -> Unit = {},
-    preferences: DrawerPreferences, onSettings: () -> Unit, onConvert: (Long) -> Unit,
+    preferences: DrawerPreferences, onSettings: () -> Unit, onConvert: (Long) -> Unit, onTransfer: (List<Long>) -> Unit,
     openRemixId: Long = 0L, onRemixOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -114,7 +114,7 @@ internal fun LibraryScreen(
     var manualTags by remember { mutableStateOf(listOf<String>()) }
     var autoTags by remember { mutableStateOf(listOf<String>()) }
 
-    fun endSelection() { selecting = false; selectedIds = emptyList() }
+    fun endSelection() { selecting = false; selectedIds = emptyList(); more = false }
     fun toggle(id: Long) {
         selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
     }
@@ -286,7 +286,7 @@ internal fun LibraryScreen(
                             onEdit = { onEdit(current.id) }, onAttach = { onAttach(current.id) },
                             onReview = { mutate(R.string.lib_reviewed) { store.review(setOf(current.id)) } },
                             versions = versions, onParent = { id -> history = history + id },
-                            onConvert = { onConvert(current.id) },
+                            onConvert = { onConvert(current.id) }, onTransfer = { onTransfer(listOf(current.id)) },
                             onCollection = { chooseCollection(listOf(current.id)) },
                             onRemoveMembership = activeCollection?.takeIf { it.search == null }?.let { collection ->
                                 { mutate(R.string.org_members_removed, after = { history = emptyList() }) {
@@ -339,14 +339,26 @@ internal fun LibraryScreen(
                                     Mark(Glyph.Close, stringResource(R.string.org_remove_members))
                                 }
                             }
-                            IconButton(onClick = { deleteBatch = true }, enabled = selectedIds.isNotEmpty() && !mutating) {
-                                Mark(Glyph.Trash, stringResource(R.string.daily_bulk_delete))
+                            IconButton(onClick = { onTransfer(selectedIds) }, enabled = selectedIds.isNotEmpty() && !mutating) {
+                                Mark(Glyph.Share, stringResource(R.string.next_transfer_export))
                             }
-                            IconButton(onClick = { batch = true }, enabled = selectedIds.isNotEmpty() && !mutating) { Mark(Glyph.Tag, stringResource(R.string.lib_batch_tag)) }
-                            IconButton(onClick = {
-                                val ids = selectedIds.toSet()
-                                mutate(R.string.lib_reviewed, true) { store.review(ids) }
-                            }, enabled = selectedIds.isNotEmpty() && !mutating) { Mark(Glyph.Check, stringResource(R.string.lib_review)) }
+                            IconButton(onClick = { batch = true }, enabled = selectedIds.isNotEmpty() && !mutating) {
+                                Mark(Glyph.Tag, stringResource(R.string.lib_batch_tag))
+                            }
+                            Box {
+                                IconButton(onClick = { more = true }, enabled = selectedIds.isNotEmpty() && !mutating) {
+                                    Mark(Glyph.More, stringResource(R.string.lib_options))
+                                }
+                                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.daily_bulk_delete)) },
+                                        onClick = { more = false; deleteBatch = true })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.lib_review)) }, onClick = {
+                                        more = false
+                                        val ids = selectedIds.toSet()
+                                        mutate(R.string.lib_reviewed, true) { store.review(ids) }
+                                    })
+                                }
+                            }
                         }
                     } else {
                         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(start = 13.dp, end = 4.dp),

@@ -17,8 +17,8 @@ class UpgradeTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
-    @Test fun existingVersionOneAndTwoDatabasesMigrateInPlace() {
-        for (version in listOf(1, 2)) {
+    @Test fun previousReleaseDatabasesOpenInPlace() {
+        for (version in listOf(1, 2, 3)) {
             val databaseName = "upgrade-${UUID.randomUUID()}.db"
             val path = context.getDatabasePath(databaseName)
             path.parentFile?.mkdirs()
@@ -51,7 +51,7 @@ class UpgradeTest {
                     old.insertOrThrow("items", null, source)
                     old.execSQL("INSERT INTO item_tags(itemId,name) VALUES(7,'series:test')")
                     old.execSQL("INSERT INTO share_events(token,itemId,sharedAt) VALUES('old-event',7,12346)")
-                    if (version == 2) {
+                    if (version >= 2) {
                         old.execSQL("INSERT INTO collections(id,name,search) VALUES(5,'My saved set',NULL)")
                         old.execSQL("INSERT INTO collection_members(collectionId,itemId) VALUES(5,7)")
                     }
@@ -64,7 +64,7 @@ class UpgradeTest {
                     assertEquals("Keep this", item.description)
                     assertEquals(listOf("series:test"), item.tags)
                     assertEquals(1, item.shareCount)
-                    if (version == 2) assertEquals(item.id, library.searchPage(collectionId = 5).items.single().id)
+                    if (version >= 2) assertEquals(item.id, library.searchPage(collectionId = 5).items.single().id)
                     assertEquals(3, database.openHelper.writableDatabase.version)
                 } finally { database.close() }
             } finally { context.deleteDatabase(databaseName) }

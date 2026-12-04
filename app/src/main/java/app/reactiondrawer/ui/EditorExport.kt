@@ -34,6 +34,10 @@ private enum class ShareMode(val label: Int, val hint: Int) {
 
 @Composable
 fun ExportScreen(source: File, mime: String, onShare: (File, String) -> Unit, onBack: () -> Unit, preferMessaging: Boolean = false) {
+    if (mime == "image/gif" || mime == "video/mp4") {
+        AnimationExport(source, mime, onShare, onBack)
+        return
+    }
     val context = LocalContext.current
     var mode by rememberSaveable(source.path) { mutableStateOf(if (preferMessaging) ShareMode.Messaging else ShareMode.Custom) }
     var format by rememberSaveable { mutableStateOf(OutputFormat.JPEG) }

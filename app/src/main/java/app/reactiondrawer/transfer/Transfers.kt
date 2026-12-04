@@ -204,7 +204,7 @@ object Transfers {
     }
 
     /** Makes a read-only share snapshot. Call on a worker thread, then launch the returned chooser. */
-    fun share(context: Context, id: Long, file: File, mime: String, filename: String? = null): Intent {
+    fun share(context: Context, id: Long?, file: File, mime: String, filename: String? = null): Intent {
         val root = File(context.cacheDir, "shares")
         val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(3)
         root.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
@@ -224,7 +224,7 @@ object Transfers {
                 clipData = ClipData.newRawUri("", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            return chooser(context, id, send)
+            return if (id == null) Intent.createChooser(send, null) else chooser(context, id, send)
         } catch (e: Exception) {
             dir.deleteRecursively()
             throw e

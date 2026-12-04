@@ -13,8 +13,16 @@ import app.reactiondrawer.data.IndexProgress
 import app.reactiondrawer.media.ImageIndexer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import app.reactiondrawer.transfer.Incoming
+import app.reactiondrawer.transfer.FolderPreview
+import app.reactiondrawer.data.Source
 import app.reactiondrawer.transfer.Transfers
+import app.reactiondrawer.transfer.MediaTransfer
+import app.reactiondrawer.transfer.PreparedTransfer
+import app.reactiondrawer.transfer.TransferOptions
+import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -22,6 +30,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
+
+internal data class PreparedExport(val file: File, val mime: String, val itemId: Long?)
 
 class DrawerModel(app: Application) : AndroidViewModel(app) {
     private val context: Application get() = getApplication()
@@ -36,6 +46,10 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
     var redirectedItem by mutableStateOf<Pair<Long, Long>?>(null)
         private set
     private val queue = Mutex()
+    internal var preparedTransfer by mutableStateOf<PreparedTransfer?>(null)
+        private set
+    internal var preparedExport by mutableStateOf<PreparedExport?>(null)
+        private set
 
     var indexProgress by mutableStateOf<IndexProgress?>(null)
         private set
@@ -89,16 +103,19 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
 
 
     // Queue successive incoming shares. The ViewModel keeps the copy alive across rotation.
-    private fun work(label: Int, failure: Int, action: suspend () -> String) = viewModelScope.launch {
+    private fun work(label: Int, failure: Int, updatesLibrary: Boolean = true, action: suspend () -> String?) = viewModelScope.launch {
         queue.withLock {
             working = label
             try {
                 message = withContext(Dispatchers.IO) { action() }
-                refresh()
-                if (label != R.string.backing_up) indexImages()
+                if (updatesLibrary) {
+                    refresh()
+                    if (label != R.string.backing_up) indexImages()
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                android.util.Log.w("ReactionDrawer", "File operation failed", error)
                 message = context.getString(failure)
             } finally {
                 working = null
@@ -120,6 +137,90 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
         ).filter { it.second > 0 }.joinToString(" · ") { (label, count) ->
             context.getString(label, count)
         }
+    }
+
+    internal fun importFolder(preview: FolderPreview) = work(R.string.importing, R.string.import_failed) {
+        var added = 0
+        var matched = 0
+        var failed = 0
+        for (batch in preview.files.chunked(32)) {
+            coroutineContext.ensureActive()
+            val report = Transfers.importIncoming(library, Incoming(batch, Source()))
+            added += report.added
+            matched += report.matched
+            failed += report.failed
+        }
+        listOf(R.string.import_added to added, R.string.import_matched to matched, R.string.import_skipped to failed)
+            .filter { it.second > 0 }.joinToString(" · ") { (res, count) -> context.getString(res, count) }
+    }
+
+    internal fun readTransfer(uri: Uri) = work(R.string.preparing, R.string.next_transfer_invalid, updatesLibrary = false) {
+        require(uri.scheme == "content")
+        val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open transfer")
+        val incoming = stream.use { MediaTransfer.prepare(it, context.cacheDir) }
+        try {
+            val previous = withContext(Dispatchers.Main) {
+                preparedTransfer.also { preparedTransfer = incoming }
+            }
+            previous?.close()
+        } catch (error: CancellationException) {
+            incoming.close()
+            throw error
+        }
+        null
+    }
+
+    internal fun dismissTransfer() {
+        val previous = preparedTransfer
+        preparedTransfer = null
+        viewModelScope.launch(Dispatchers.IO) { previous?.close() }
+    }
+
+    internal fun mergeTransfer(options: TransferOptions) = work(R.string.importing, R.string.import_failed) {
+        val incoming = withContext(Dispatchers.Main) { preparedTransfer } ?: return@work null
+        val (added, matched) = library.importTransfer(incoming, options)
+        withContext(Dispatchers.Main) { if (preparedTransfer == incoming) dismissTransfer() }
+        listOf(R.string.import_added to added, R.string.import_matched to matched)
+            .filter { it.second > 0 }.joinToString(" · ") { (res, count) -> context.getString(res, count) }
+    }
+
+    internal fun createTransfer(ids: List<Long>, options: TransferOptions, png: Boolean) =
+        work(R.string.preparing, R.string.next_transfer_create_failed, updatesLibrary = false) {
+            val directory = File(context.cacheDir, "transfer-output").apply { mkdirs() }
+            val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
+            directory.listFiles()?.filter { it.lastModified() < cutoff }?.forEach(File::delete)
+            val file = File.createTempFile("transfer-", if (png) ".png" else ".zip", directory)
+            try {
+                file.outputStream().buffered().use { library.writeTransfer(ids, options, png, it) }
+                val export = PreparedExport(file, if (png) "image/png" else "application/zip", ids.singleOrNull())
+                withContext(Dispatchers.Main) {
+                    preparedExport?.file?.delete()
+                    preparedExport = export
+                }
+            } catch (error: Exception) {
+                file.delete()
+                throw error
+            }
+            null
+        }
+
+    internal fun dismissExport() {
+        preparedExport?.file?.delete()
+        preparedExport = null
+    }
+
+    internal fun saveExport(uri: Uri) = work(R.string.preparing, R.string.next_transfer_save_failed, updatesLibrary = false) {
+        val export = withContext(Dispatchers.Main) { preparedExport } ?: return@work null
+        val stream = context.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Cannot create transfer file")
+        stream.use { output -> export.file.inputStream().use { it.copyTo(output) } }
+        withContext(Dispatchers.Main) { if (preparedExport == export) dismissExport() }
+        context.getString(R.string.next_transfer_saved)
+    }
+
+    override fun onCleared() {
+        preparedExport?.file?.delete()
+        preparedTransfer?.close()
+        super.onCleared()
     }
 
     fun backup(uri: Uri) = work(R.string.backing_up, R.string.backup_failed) {

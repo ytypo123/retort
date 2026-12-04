@@ -71,7 +71,7 @@ private fun ReadOnlyTags(label: String, tags: List<String>, automatic: Boolean, 
 internal fun LibraryDetail(
     item: Item, suggestions: List<String>, busy: Boolean, onBack: () -> Unit, onShare: () -> Unit,
     onEdit: () -> Unit, onAttach: () -> Unit, onReview: () -> Unit, onParent: (Long) -> Unit,
-    versions: List<Item>, onConvert: () -> Unit,
+    versions: List<Item>, onConvert: () -> Unit, onTransfer: () -> Unit,
     onCollection: () -> Unit, onRemoveMembership: (() -> Unit)?,
     onSuggestions: (() -> Unit)?, onSimilar: (() -> Unit)?,
     onRemove: () -> Unit, onTag: (String, Boolean) -> Unit, onSave: (String, String, Set<String>) -> Unit
@@ -132,6 +132,9 @@ internal fun LibraryDetail(
                     Mark(Glyph.Folder, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.org_add_collection))
+                }
+                if (file != null) OutlinedButton(onClick = onTransfer, enabled = !busy, shape = MaterialTheme.shapes.small) {
+                    Text(stringResource(R.string.next_transfer_export))
                 }
                 onRemoveMembership?.let { action ->
                     TextButton(onClick = action, enabled = !busy) { Text(stringResource(R.string.org_remove_members)) }

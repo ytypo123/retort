@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.reactiondrawer.data.Item
 import app.reactiondrawer.transfer.Transfers
+import app.reactiondrawer.transfer.MediaTransfer
 import app.reactiondrawer.ui.DrawerTheme
 import app.reactiondrawer.ui.EditorScreen
 import app.reactiondrawer.ui.ExportScreen
@@ -34,6 +35,9 @@ import app.reactiondrawer.ui.LibraryScreen
 import app.reactiondrawer.ui.DrawerPreferences
 import app.reactiondrawer.ui.SettingsScreen
 import app.reactiondrawer.ui.IndexDialog
+import app.reactiondrawer.ui.FolderImportDialog
+import app.reactiondrawer.ui.ReviewTransferDialog
+import app.reactiondrawer.ui.TransferOptionsDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,6 +61,11 @@ class MainActivity : ComponentActivity() {
     private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
         it?.let(model::backup)
     }
+    private var folderRequest by mutableStateOf<Uri?>(null)
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folderRequest = it }
+    private val pickTransfer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::readTransfer) }
+    private val saveTransferZip = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let(model::saveExport) }
+    private val saveTransferPng = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { it?.let(model::saveExport) }
     private val pickBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { restoreRequest = it }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +75,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.rgb(19, 22, 27))
         )
         attachTarget = savedInstanceState?.getLong("attach_to", 0L)?.takeIf { it > 0 }
+        folderRequest = savedInstanceState?.getString("folder_uri")?.let(Uri::parse)
         restoreRequest = savedInstanceState?.getString("restore_uri")?.let(Uri::parse)
         ContextCompat.registerReceiver(this, shareReceiver, IntentFilter("app.reactiondrawer.SHARE_RECORDED"),
             ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -77,6 +87,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         attachTarget?.let { outState.putLong("attach_to", it) }
+        folderRequest?.let { outState.putString("folder_uri", it.toString()) }
         restoreRequest?.let { outState.putString("restore_uri", it.toString()) }
     }
 
@@ -87,7 +98,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun receive(incoming: Intent) {
-        Transfers.fromShare(this, incoming)?.let { model.importMedia(it) }
+        if (incoming.action == Intent.ACTION_SEND && incoming.type in setOf("application/zip", "application/x-zip-compressed")) {
+            val uri = Transfers.fromShare(this, incoming)?.takeIf { it.rejected == 0 }?.uris?.singleOrNull()
+            if (uri != null) model.readTransfer(uri) else model.message = getString(R.string.next_transfer_invalid)
+        } else Transfers.fromShare(this, incoming)?.let { model.importMedia(it) }
     }
 
     override fun onDestroy() {
@@ -113,6 +127,8 @@ class MainActivity : ComponentActivity() {
         var itemId by rememberSaveable { mutableLongStateOf(0L) }
         var preparingOriginal by remember { mutableStateOf(false) }
         var menu by rememberSaveable { mutableStateOf<String?>(null) }
+        var transferIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+        var sharingExport by remember { mutableStateOf(false) }
         val saved = rememberSaveableStateHolder()
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
@@ -157,6 +173,7 @@ class MainActivity : ComponentActivity() {
                         preferences = preferences, onSettings = { page = "settings" },
                         openRemixId = remixResult, onRemixOpened = { remixResult = 0L },
                         onConvert = { itemId = it; page = "share" },
+                        onTransfer = { transferIds = it },
                         onEdit = { itemId = it; page = "edit" }, onAttach = { launchPicker(false, it) },
                         redirect = model.redirectedItem, indexProgress = model.indexProgress,
                         indexing = model.indexing, onIndex = { model.indexImages(includeExisting = true) })
@@ -241,11 +258,76 @@ class MainActivity : ComponentActivity() {
             "image_text" -> IndexDialog(model.indexProgress, model.indexing, { menu = null },
                 { model.indexImages(includeExisting = true) })
             "import" -> Choices(R.string.add_media, R.string.pick_photos, R.string.pick_files,
-                onFirst = { menu = null; launchPicker(true) }, onSecond = { menu = null; launchPicker(false) }, close = { menu = null })
+                onFirst = { menu = null; launchPicker(true) }, onSecond = { menu = null; launchPicker(false) }, close = { menu = null },
+                third = R.string.next_folder_import, onThird = { menu = null; pickFolder.launch(null) },
+                fourth = R.string.next_transfer_import, onFourth = {
+                    menu = null
+                    pickTransfer.launch(arrayOf("application/zip", "application/x-zip-compressed", "image/png", "application/octet-stream"))
+                })
             "backup" -> Choices(R.string.library_backup, R.string.create_backup, R.string.restore_backup,
                 onFirst = { menu = null; createBackup.launch("ReactionDrawer-backup.zip") },
                 onSecond = { menu = null; pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                 close = { menu = null })
+        }
+        if (transferIds.isNotEmpty()) {
+            val ids = transferIds
+            val exportItems by produceState<List<Item>?>(null, ids) {
+                value = withContext(Dispatchers.IO) {
+                    if (ids.size > MediaTransfer.MAX_ITEMS) emptyList()
+                    else runCatching { ids.mapNotNull(model.library::get) }.getOrDefault(emptyList())
+                }
+            }
+            val items = exportItems
+            when {
+                items == null -> Busy(R.string.preparing)
+                items.size != ids.size || items.any { it.file == null } -> LaunchedEffect(ids) {
+                    transferIds = emptyList()
+                    model.message = getString(R.string.next_transfer_choose)
+                }
+                else -> TransferOptionsDialog(ids.size, items.singleOrNull()?.mime == "image/png", { transferIds = emptyList() }) { options, png ->
+                    transferIds = emptyList()
+                    model.createTransfer(ids, options, png)
+                }
+            }
+        }
+        model.preparedTransfer?.let { transfer ->
+            key(transfer) {
+                ReviewTransferDialog(transfer, model.working != null, model::dismissTransfer) { model.mergeTransfer(it) }
+            }
+        }
+        model.preparedExport?.let { export ->
+            Choices(R.string.next_transfer_ready, R.string.lib_share, R.string.next_transfer_save, onFirst = {
+                if (!sharingExport && model.working == null) {
+                    sharingExport = true
+                    scope.launch {
+                        try {
+                            val chooser = withContext(Dispatchers.IO) {
+                                Transfers.share(this@MainActivity, export.itemId, export.file, export.mime, if (export.mime == "image/png") "reaction-tagged.png" else "ReactionDrawer-transfer.zip")
+                            }
+                            startActivity(chooser)
+                            model.dismissExport()
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            model.message = getString(R.string.share_failed)
+                        } finally {
+                            sharingExport = false
+                        }
+                    }
+                }
+            }, onSecond = {
+                if (!sharingExport && model.working == null) {
+                    if (export.mime == "image/png") saveTransferPng.launch("reaction-tagged.png")
+                    else saveTransferZip.launch("ReactionDrawer-transfer.zip")
+                }
+            }, close = { if (!sharingExport && model.working == null) model.dismissExport() })
+        }
+        if (sharingExport) Busy(R.string.preparing)
+        folderRequest?.let { uri ->
+            FolderImportDialog(uri, { folderRequest = null }) {
+                folderRequest = null
+                model.importFolder(it)
+            }
         }
         restoreRequest?.let { uri ->
             AlertDialog(onDismissRequest = { restoreRequest = null },
@@ -264,11 +346,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Choices(title: Int, first: Int, second: Int, onFirst: () -> Unit, onSecond: () -> Unit, close: () -> Unit) {
+private fun Choices(title: Int, first: Int, second: Int, onFirst: () -> Unit, onSecond: () -> Unit, close: () -> Unit,
+    third: Int? = null, onThird: () -> Unit = {}, fourth: Int? = null, onFourth: () -> Unit = {}) {
     AlertDialog(onDismissRequest = close, title = { Text(stringResource(title)) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = onFirst, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) { Text(stringResource(first)) }
             OutlinedButton(onClick = onSecond, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) { Text(stringResource(second)) }
+            if (third != null) OutlinedButton(onClick = onThird, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) { Text(stringResource(third)) }
+            if (fourth != null) OutlinedButton(onClick = onFourth, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) { Text(stringResource(fourth)) }
         }
     }, confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel_action)) } })
 }

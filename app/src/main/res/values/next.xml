@@ -1,0 +1,39 @@
+<resources>
+    <string name="next_folder_import">Import folder</string>
+    <string name="next_subfolders">Include subfolders</string>
+    <string name="next_folder_failed">Could not read this folder. Choose a folder your file provider can open.</string>
+    <string name="next_folder_limited">Scan stopped at the folder import limit. Import this batch or choose a smaller folder.</string>
+    <string name="next_import">Import</string>
+    <plurals name="next_folder_count"><item quantity="one">%d media file found</item><item quantity="other">%d media files found</item></plurals>
+    <string name="next_gif_to_mp4">Convert GIF to MP4</string>
+    <string name="next_mp4_to_gif">Convert MP4 to GIF</string>
+    <string name="next_white_background">Transparent areas become white in the MP4.</string>
+    <string name="next_no_audio">The GIF loops and has no audio.</string>
+    <string name="next_clip_range">%1$.2f–%2$.2f s of %3$.2f s</string>
+    <string name="next_clip_start">Clip start</string>
+    <string name="next_clip_length">Clip length (up to 10 seconds)</string>
+    <string name="next_fps">Frame rate</string>
+    <string name="next_fps_number">%d fps</string>
+    <string name="next_prepare">Prepare clip</string>
+    <string name="next_clip_failed">Could not convert this clip. Try a smaller size, a shorter clip, or the original Share action.</string>
+    <string name="next_transfer_import">Import transfer or tagged PNG</string>
+    <string name="next_transfer_export">Export library items</string>
+    <string name="next_transfer_choose">Choose images or videos to export. The limit is 200 items.</string>
+    <string name="next_transfer_tags">Manual tags</string>
+    <string name="next_transfer_details">Titles and descriptions</string>
+    <string name="next_transfer_sources">Source links, text and app names</string>
+    <string name="next_transfer_names">Original filenames</string>
+    <string name="next_transfer_embed">Embed in a PNG copy</string>
+    <string name="next_transfer_png_note">Reaction Drawer can read this metadata in the PNG. The image may retain other embedded metadata.</string>
+    <string name="next_transfer_zip_note">The ZIP contains media and a JSON manifest. Files may retain other embedded metadata.</string>
+    <string name="next_transfer_prepare">Prepare export</string>
+    <string name="next_transfer_review">Review library import</string>
+    <string name="next_transfer_merge_note">Exact matches receive the selected metadata. Existing titles and descriptions are kept.</string>
+    <string name="next_transfer_invalid">Could not open this Reaction Drawer transfer or tagged PNG.</string>
+    <string name="next_transfer_create_failed">Could not prepare the export. Try a smaller selection.</string>
+    <string name="next_transfer_save_failed">Could not save the export.</string>
+    <string name="next_transfer_saved">Export saved</string>
+    <string name="next_transfer_ready">Export ready</string>
+    <string name="next_transfer_save">Save copy</string>
+    <plurals name="next_transfer_count"><item quantity="one">%d media item</item><item quantity="other">%d media items</item></plurals>
+</resources>

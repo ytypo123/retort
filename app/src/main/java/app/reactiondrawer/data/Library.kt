@@ -6,6 +6,9 @@ import android.provider.OpenableColumns
 import androidx.room.Room
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.reactiondrawer.transfer.MediaTransfer
+import app.reactiondrawer.transfer.PreparedTransfer
+import app.reactiondrawer.transfer.TransferOptions
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -357,6 +360,49 @@ class Library internal constructor(
                 else -> ImportDisposition.ADDED
             }
             ImportDecision(id, disposition)
+        }
+    }
+
+    internal fun writeTransfer(ids: List<Long>, options: TransferOptions, png: Boolean, output: OutputStream) =
+        synchronized(lock) {
+            val items = ids.distinct().map { requireNotNull(get(it)) }
+            if (png) MediaTransfer.writePng(items.single(), options, output)
+            else MediaTransfer.writeBundle(items, options, output, context.cacheDir)
+        }
+
+    internal fun importTransfer(transfer: PreparedTransfer, options: TransferOptions): Pair<Int, Int> = synchronized(lock) {
+        val hashes = mutableSetOf<String>()
+        try {
+            database.runInTransaction<Pair<Int, Int>> {
+                var added = 0
+                var matched = 0
+                for (entry in transfer.items) {
+                    val metadata = entry.metadata.choose(options)
+                    val original = dao.original(entry.hash)
+                    val title = metadata.title.ifBlank { metadata.filenames.firstOrNull().orEmpty() }
+                    val id = if (original == null) {
+                        hashes += entry.hash
+                        withBlob(entry.file.inputStream(), entry.mime) { hash, mime ->
+                            require(hash == entry.hash)
+                            if (mime.startsWith("image/")) dao.queueIndex(IndexedImage(hash, "", null, -1.0))
+                            dao.insertItem(ItemRow(title = title, description = metadata.description,
+                                dateAdded = System.currentTimeMillis(), hash = hash, mime = mime))
+                        }.also { added++ }
+                    } else {
+                        val updated = original.copy(title = original.title.ifBlank { title },
+                            description = original.description.ifBlank { metadata.description })
+                        if (original != updated) dao.updateItem(updated)
+                        original.id.also { matched++ }
+                    }
+                    insertTags(id, metadata.tags)
+                    metadata.sources.forEach { rememberSource(id, it) }
+                    metadata.filenames.filter(String::isNotBlank).forEach { dao.addFilename(Filename(id, it)) }
+                }
+                added to matched
+            }
+        } catch (failure: Exception) {
+            hashes.forEach(::deleteIfUnreferenced)
+            throw failure
         }
     }
 
