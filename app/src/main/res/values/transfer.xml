@@ -1,0 +1,3 @@
+<resources>
+    <string name="share_cache_unavailable">Could not create a temporary file for sharing.</string>
+</resources>

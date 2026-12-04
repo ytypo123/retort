@@ -1,0 +1,29 @@
+<resources>
+    <string name="add_media">添加到收藏库</string>
+    <string name="pick_photos">选择照片和视频</string>
+    <string name="pick_files">浏览文件</string>
+    <string name="library_backup">收藏库备份</string>
+    <string name="create_backup">保存备份</string>
+    <string name="restore_backup">恢复备份</string>
+    <string name="restore_question">替换当前收藏库？</string>
+    <string name="restore_explanation">恢复备份将替换此设备上的所有项目、标签、版本、收藏集和分享记录。如需保留当前收藏库，请先保存备份。</string>
+    <string name="cancel_action">取消</string>
+    <string name="importing">正在导入收藏库…</string>
+    <string name="backing_up">正在写入备份…</string>
+    <string name="restoring">正在验证并恢复备份…</string>
+    <string name="preparing">正在准备分享…</string>
+    <string name="backup_done">备份已保存。</string>
+    <string name="restore_done">收藏库已恢复。</string>
+    <string name="file_unavailable">无法打开文件。</string>
+    <string name="no_picker">此设备没有可用的文件选择器。</string>
+    <string name="item_missing">收藏库中已无此项目。</string>
+    <string name="remix_title">%s（改编版）</string>
+    <string name="share_failed">无法打开文件或分享面板。请重试。</string>
+    <string name="import_failed">无法读取分享内容。请重新选择。</string>
+    <string name="backup_failed">无法写入备份。请检查剩余空间，并选择可写入的位置。</string>
+    <string name="restore_failed">无法恢复收藏库。请确认文件是完整的 Retort 备份，并检查设备剩余空间。</string>
+    <string name="import_added">已添加 %d 项</string>
+    <string name="import_matched">已有 %d 项</string>
+    <string name="import_attached">已关联 %d 项</string>
+    <string name="import_skipped">失败 %d 项</string>
+</resources>

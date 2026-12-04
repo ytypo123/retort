@@ -1,0 +1,40 @@
+<resources>
+    <string name="next_folder_import">导入文件夹</string>
+    <string name="next_subfolders">包含子文件夹</string>
+    <string name="next_folder_failed">无法读取此文件夹。请选择文件提供程序可以打开的文件夹。</string>
+    <string name="next_folder_limited">已达到文件夹导入上限。可导入此批文件或选择更小的文件夹。</string>
+    <string name="next_import">导入</string>
+    <plurals name="next_folder_count"><item quantity="other">找到 %d 个媒体文件</item></plurals>
+    <string name="next_gif_to_mp4">将 GIF 转换为 MP4</string>
+    <string name="next_mp4_to_gif">将 MP4 转换为 GIF</string>
+    <string name="next_white_background">透明区域在 MP4 中将变成白色。</string>
+    <string name="next_no_audio">生成的 GIF 会循环播放，不含音频。</string>
+    <string name="next_clip_range">%3$.2f 秒中的第 %1$.2f 至 %2$.2f 秒</string>
+    <string name="next_clip_start">片段起点</string>
+    <string name="next_clip_length">片段长度（最长 10 秒）</string>
+    <string name="next_fps">帧率</string>
+    <string name="next_fps_number">%d 帧/秒</string>
+    <string name="next_prepare">准备片段</string>
+    <string name="next_clip_failed">无法转换此片段。请尝试更小的尺寸、更短的片段，或直接分享原文件。</string>
+    <string name="next_transfer_import">导入传输包或带标签的 PNG</string>
+    <string name="next_transfer_export">导出图库项目</string>
+    <string name="next_transfer_choose">请选择要导出的图片或视频。最多可选 200 项。</string>
+    <string name="next_transfer_tags">手动标签</string>
+    <string name="next_transfer_details">标题和描述</string>
+    <string name="next_transfer_sources">来源链接、文字和应用名称</string>
+    <string name="next_transfer_names">原始文件名</string>
+    <string name="next_transfer_embed">嵌入 PNG 副本</string>
+    <string name="next_transfer_png_note">Retort 可以读取 PNG 中的这些元数据。图片可能保留其他嵌入的元数据。</string>
+    <string name="next_transfer_zip_note">ZIP 包包含媒体文件和 JSON 清单。文件可能保留其他嵌入的元数据。</string>
+    <string name="next_transfer_prepare">准备导出</string>
+    <string name="next_transfer_review">查看图库导入</string>
+    <string name="next_transfer_merge_note">完全相同的文件将收到所选元数据。保留已有标题和描述。</string>
+    <string name="next_transfer_invalid">无法打开此 Retort 传输包或带标签的 PNG。</string>
+    <string name="next_transfer_create_failed">无法准备导出。请减少所选项目。</string>
+    <string name="next_transfer_save_failed">无法保存导出文件。</string>
+    <string name="next_transfer_saved">已保存导出文件</string>
+    <string name="next_transfer_ready">导出文件已就绪</string>
+    <string name="next_transfer_save">保存副本</string>
+    <plurals name="next_transfer_count"><item quantity="other">%d 个媒体项目</item></plurals>
+    <string name="next_share_tagged_png">分享带标签的 PNG</string>
+</resources>
