@@ -32,7 +32,7 @@ Long-press a gallery item and choose **More options → Delete selected items** 
 
 Open the full-screen video viewer for play, pause, seek, mute, and loop. GIF and animated WebP have pause and restart controls. Animation playback follows Android’s decoder behavior when resumed.
 
-Open **Navigation menu → Library views** to switch between **All media**, **Example**, and your saved searches. **Example** shows items tagged `library:retort-test`. To create a view such as Normie or Weeb, set your filters in **All media** and use **More options → Save search as collection**. Searches and extra filters stay inside the selected view. An item can match multiple views while occupying one place in the library.
+Open **Navigation menu → Library views** to switch between **All media**, **Example**, and your saved searches. To populate **Example**, download the [Retort test library ZIP](https://github.com/ytypo123/retort/releases/tag/test-library-v1) and open it through **Import → Import transfer or tagged media**. You can also apply the `library:retort-test` tag to your own items. To create a view such as Normie or Weeb, set your filters in **All media** and use **More options → Save search as collection**. Searches and extra filters stay inside the selected view. An item can match multiple views while occupying one place in the library.
 
 ## Collections and image text
 
@@ -72,9 +72,10 @@ Install JDK 17 and Android SDK Platform 36 with Build Tools 36.0.0. Set `JAVA_HO
 
 ```sh
 sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'platform-tools'
-./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
+
+For a quick edit-and-run cycle, connect a dedicated emulator or a phone with USB or wireless debugging and run `./gradlew installDebug`. It builds and installs the debug APK in one step. Use a device that already runs a build signed with the same debug key or has no Retort installation. The public signed release has the same app ID and requires the release key for in-place updates.
 
 Run Android instrumentation against a connected emulator or device with `./gradlew connectedDebugAndroidTest`. The device suite exercises imports, tagging, share tracking, image and animation conversion, metadata transfers, duplicate handling, remix edits, database upgrades, and backup recovery. Use a dedicated test device or emulator.
 
@@ -87,7 +88,9 @@ For a signed release, set the following variables in the build environment and r
 | `RD_STORE_PASSWORD` | Keystore password |
 | `RD_KEY_PASSWORD` | Key password |
 
-Find the signed APK in `app/build/outputs/apk/release/app-release.apk`. Keep the signing key and passwords in private storage. Builds without signing configuration produce an unsigned release. The GitHub Actions workflow builds a development APK on pushes and pull requests and runs tests on an emulator. For signed builds on tags or manual runs, set the three alias/password secrets above and `RD_KEYSTORE_BASE64` containing the encoded keystore.
+Find the signed APK in `app/build/outputs/apk/release/app-release.apk`. Keep the signing key and passwords in private storage. Builds without signing configuration produce an unsigned release.
+
+GitHub Actions runs unit tests and lint and publishes a debug APK on branch pushes. Pull requests, tags, and manual runs also run the full Android device suite. New commits cancel older runs for the same branch or pull request. For signed builds on tags or manual runs, set the three alias/password secrets above and `RD_KEYSTORE_BASE64` containing the encoded keystore.
 
 ## Scope and privacy
 
