@@ -114,6 +114,11 @@ class Library internal constructor(
         val tagTable = domain.table()
         if (inboxOnly) predicates += "i.inbox = 1"
         for (term in query.take(500).trim().split(Regex("\\s+")).filter(String::isNotEmpty).take(30)) {
+            if (term.startsWith("sha256:", ignoreCase = true)) {
+                predicates += "i.hash = ?"
+                args.add(term.substringAfter(':').lowercase(Locale.ROOT))
+                continue
+            }
             if (term.startsWith("filename:", ignoreCase = true) && term.length > 9) {
                 predicates += "i.id IN (SELECT itemId FROM filenames WHERE instr(lower(name), lower(?)) > 0)"
                 args.add(term.substring(9))

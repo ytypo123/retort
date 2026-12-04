@@ -42,4 +42,9 @@
     <string name="daily_sharing">Sharing</string>
     <string name="daily_prefer_messaging">Open converter with the Messaging preset</string>
     <string name="daily_copy_filename">Copy filename</string>
+    <string name="daily_find_hash">Find by SHA-256</string>
+    <string name="daily_hash_label">SHA-256</string>
+    <string name="daily_hash_help">Paste the full 64-character hash.</string>
+    <string name="daily_hash_no_match">No library items match this SHA-256.</string>
+    <string name="daily_duplicates_help">Exact duplicates are merged on import. This list shows visually similar images.</string>
 </resources>

@@ -179,8 +179,11 @@ class MainActivity : ComponentActivity() {
                         indexing = model.indexing, onIndex = { model.indexImages(includeExisting = true) })
                 }
             } else if (page == "settings") {
-                SettingsScreen(preferences, applicationContext, ::back,
-                    onIndex = { menu = "image_text" }, onBackup = { menu = "backup" })
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background,
+                    contentColor = MaterialTheme.colorScheme.onBackground) {
+                    SettingsScreen(preferences, applicationContext, ::back,
+                        onIndex = { menu = "image_text" }, onBackup = { menu = "backup" })
+                }
             } else {
                 var item by remember(page, itemId) { mutableStateOf<Item?>(null) }
                 var original by remember(page, itemId) { mutableStateOf<Item?>(null) }

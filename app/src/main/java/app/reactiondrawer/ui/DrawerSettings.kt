@@ -2,7 +2,7 @@ package app.reactiondrawer.ui
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.reactiondrawer.R
@@ -109,10 +110,13 @@ internal fun SettingsScreen(prefs: DrawerPreferences, context: Context, onBack: 
     }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Mark(Glyph.Back, stringResource(R.string.lib_back)) }
-            Text(stringResource(R.string.daily_settings), style = MaterialTheme.typography.titleLarge)
+        Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Mark(Glyph.Back, stringResource(R.string.lib_back)) }
+                Text(stringResource(R.string.daily_settings), style = MaterialTheme.typography.titleLarge)
+            }
         }
+        HorizontalDivider()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.daily_layout), style = MaterialTheme.typography.titleLarge)
@@ -144,7 +148,7 @@ internal fun SettingsScreen(prefs: DrawerPreferences, context: Context, onBack: 
 
 @Composable
 private fun ChoiceRow(text: String, selected: Boolean, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected, onClick = null, modifier = Modifier.padding(end = 12.dp))
         Text(text)

@@ -69,6 +69,22 @@ class ContentStoreTest {
         }
     }
 
+    @Test fun sha256SearchUsesExactCaseInsensitiveHashesAndKeepsRemixes() {
+        val media = image("hash-match.png", Color.BLUE)
+        val other = image("hash-other.png", Color.RED)
+        val original = library.importImage(Uri.fromFile(media), Source())
+        val unrelated = library.importImage(Uri.fromFile(other), Source())
+        val variant = library.saveRemix(original, "Same bytes", "{}", media, "image/png")
+        val hash = requireNotNull(library.get(original)?.file).name
+
+        assertEquals(setOf(original, variant), library.searchPage(query = "SHA256:${hash.uppercase()}").items.map { it.id }.toSet())
+        assertTrue(library.searchPage(query = "sha256:${hash.take(12)}").items.isEmpty())
+        library.update(unrelated, "sha256:$hash", "", emptySet())
+        assertEquals(setOf(original, variant), library.searchPage(query = "sha256:$hash").items.map { it.id }.toSet())
+        library.remove(original, expectedRemixCount = 1)
+        assertEquals(listOf(variant), library.searchPage(query = "sha256:$hash").items.map { it.id })
+    }
+
     @Test fun invalidMediaLeavesNoPartialFileAndKeepsAttachmentTarget() {
         val link = library.importLink(Source(url = "https://example.org/post"))
         val garbage = File(root, "garbage.jpg").apply { writeText("not an image") }

@@ -306,7 +306,7 @@ internal fun LibraryScreen(
                     }
                 } else if (duplicates) {
                     DuplicatesScreen(store, revision + refreshKey, onNavigation = { navigation = true },
-                        onOpen = { history = listOf(it); reviewingSimilar = true })
+                        onOpen = { id, similar -> history = listOf(id); reviewingSimilar = similar })
                 } else if (listingCollections) {
                     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {

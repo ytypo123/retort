@@ -4,10 +4,10 @@ Reaction Drawer is a free, offline Android library for reaction images, GIFs, vi
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **ReactionDrawer-0.4.0.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Open the signed **ReactionDrawer-0.4.1.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r ReactionDrawer-0.4.0.apk
+adb install -r ReactionDrawer-0.4.1.apk
 ```
 
 For in-place updates, install a newer APK signed with the same key. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
@@ -28,7 +28,7 @@ Share history counts Android share-sheet target selections. It cannot report mes
 
 Open the hamburger menu for Library, Inbox, Collections, Duplicates, Backup and restore, or Settings. **Settings → Layout** offers Compact, Comfortable, and List, along with image fit, tile labels, startup view, and an optional Inbox tab. Pinch the gallery to resize tiles. A **View options** shortcut is available in the gallery menu. Thumbnails are cached privately on disk and regenerate as you browse.
 
-Long-press a gallery item and choose **More options → Delete selected items** from the selection bar. Unselected remixes remain. The tile menu and details provide sharing, collection membership, and file information. For new imports, File info lists original filenames and lets you copy them and the SHA-256. Search with `filename:example` to match known filenames directly. A source picker may omit the filename.
+Long-press a gallery item and choose **More options → Delete selected items** from the selection bar. Unselected remixes remain. The tile menu and details provide sharing, collection membership, and file information. For new imports, File info lists original filenames and lets you copy them and the SHA-256. Search with `filename:example` to match known filenames directly. Search with `sha256:` followed by the full file hash, or paste the hash into **Duplicates → Find by SHA-256**. A source picker may omit the filename.
 
 Open the full-screen video viewer for play, pause, seek, mute, and loop. GIF and animated WebP have pause and restart controls. Animation playback follows Android’s decoder behavior when resumed.
 

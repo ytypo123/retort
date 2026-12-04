@@ -42,4 +42,9 @@
     <string name="daily_sharing">分享</string>
     <string name="daily_prefer_messaging">打开转换器时使用消息预设</string>
     <string name="daily_copy_filename">复制文件名</string>
+    <string name="daily_find_hash">按 SHA-256 查找</string>
+    <string name="daily_hash_label">SHA-256</string>
+    <string name="daily_hash_help">粘贴完整的 64 字符哈希值。</string>
+    <string name="daily_hash_no_match">图库中没有匹配此 SHA-256 的项目。</string>
+    <string name="daily_duplicates_help">导入时会合并完全相同的文件。此列表显示外观相似的图片。</string>
 </resources>

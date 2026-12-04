@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -127,7 +128,8 @@ internal fun CollectionRuleDialog(store: Library, collectionId: Long, onClose: (
 }
 
 @Composable
-internal fun DuplicatesScreen(store: Library, revision: Int, onNavigation: () -> Unit, onOpen: (Long) -> Unit) {
+internal fun DuplicatesScreen(store: Library, revision: Int, onNavigation: () -> Unit, onOpen: (Long, Boolean) -> Unit) {
+    var hashDialog by rememberSaveable { mutableStateOf(false) }
     var matches by remember(revision) { mutableStateOf(emptyList<Item>()) }
     var offset by remember(revision) { mutableIntStateOf(0) }
     var finished by remember(revision) { mutableStateOf(false) }
@@ -152,23 +154,86 @@ internal fun DuplicatesScreen(store: Library, revision: Int, onNavigation: () ->
     LaunchedEffect(revision) { scan() }
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onNavigation) { Mark(Glyph.Menu, stringResource(R.string.daily_menu)) }
-        Text(stringResource(R.string.daily_duplicates), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.daily_duplicates), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        TextButton(onClick = { hashDialog = true }) { Text(stringResource(R.string.daily_find_hash)) }
+    }
+    if (hashDialog) HashLookup(store, revision, { hashDialog = false }) { id ->
+        hashDialog = false
+        onOpen(id, false)
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
+        item {
+            Text(stringResource(R.string.daily_duplicates_help), Modifier.padding(bottom = 12.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         items(matches, key = { it.id }) { item ->
-            Surface(onClick = { onOpen(item.id) }) {
-                Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LibraryThumbnail(item, Modifier.size(64.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Text(itemTitle(item), Modifier.weight(1f))
-                }
-            }
+            DuplicateItem(item) { onOpen(item.id, true) }
         }
         item {
             if (finished && matches.isEmpty()) Text(stringResource(R.string.daily_no_duplicates))
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             else if (!finished) TextButton(onClick = ::scan) {
                 Text(stringResource(if (failed) R.string.lib_retry else R.string.daily_scan_more))
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun HashLookup(store: Library, revision: Int, onClose: () -> Unit, onOpen: (Long) -> Unit) {
+    var input by rememberSaveable { mutableStateOf("") }
+    val hash = input.trim()
+    val valid = remember(hash) { hash.matches(Regex("[0-9a-fA-F]{64}")) }
+    val result by produceState<Result<List<Item>>?>(null, hash, revision) {
+        value = null
+        if (valid) {
+            value = withContext(Dispatchers.IO) {
+                try { Result.success(store.searchPage(query = "sha256:$hash").items) }
+                catch (error: CancellationException) { throw error }
+                catch (error: Exception) { Result.failure(error) }
+            }
+        }
+    }
+    AlertDialog(onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.daily_find_hash)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(input, { input = it.take(128) }, singleLine = true,
+                    label = { Text(stringResource(R.string.daily_hash_label)) },
+                    supportingText = { Text(stringResource(R.string.daily_hash_help)) })
+                if (valid) {
+                    val matches = result
+                    when {
+                        matches == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        matches.isFailure -> Text(stringResource(R.string.lib_read_error))
+                        matches.getOrThrow().isEmpty() -> Text(stringResource(R.string.daily_hash_no_match))
+                        else -> LazyColumn(Modifier.heightIn(max = 240.dp)) {
+                            items(matches.getOrThrow(), key = { it.id }) { item ->
+                                DuplicateItem(item) { onOpen(item.id) }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.lib_close)) } })
+}
+
+@Composable
+private fun DuplicateItem(item: Item, open: () -> Unit) {
+    val context = LocalContext.current
+    Surface(onClick = open, color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            LibraryThumbnail(item, Modifier.size(64.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(itemTitle(item))
+                item.file?.let { file ->
+                    TextButton(onClick = { copy(context, "SHA-256", file.name) }) {
+                        Text(stringResource(R.string.daily_copy_hash))
+                    }
+                }
             }
         }
     }
