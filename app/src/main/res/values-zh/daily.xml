@@ -16,6 +16,9 @@
     <string name="daily_about">关于</string>
     <string name="daily_version">Retort %s</string>
     <string name="daily_licenses">GPL-3.0。图片文字识别使用 Tesseract（Apache 2.0）。</string>
+    <string name="daily_view_license">阅读 GPL-3.0 许可证</string>
+    <string name="daily_release_source">发行版本和源代码</string>
+    <string name="daily_no_browser">没有可用于打开此链接的浏览器。</string>
     <string name="daily_storage">媒体 %1$s · 缩略图缓存 %2$s</string>
     <string name="daily_menu">导航菜单</string>
     <string name="daily_bulk_delete">删除选中项目</string>

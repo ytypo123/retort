@@ -1,15 +1,19 @@
 package app.reactiondrawer.ui
 
 import android.content.Context
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
@@ -19,6 +23,7 @@ import app.reactiondrawer.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 internal enum class GalleryStyle(val label: Int) {
     Compact(R.string.daily_compact), Comfortable(R.string.daily_comfortable), List(R.string.daily_list)
@@ -102,6 +107,9 @@ internal fun LayoutControls(prefs: DrawerPreferences) {
 @Composable
 internal fun SettingsScreen(prefs: DrawerPreferences, context: Context, onBack: () -> Unit,
     onIndex: () -> Unit, onBackup: () -> Unit) {
+    var showLicense by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    if (showLicense) RetortLicenseDialog(context) { showLicense = false }
     val sizes by produceState<Pair<Long, Long>?>(null, context) {
         value = withContext(Dispatchers.IO) {
             fun bytes(dir: File) = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -137,6 +145,14 @@ internal fun SettingsScreen(prefs: DrawerPreferences, context: Context, onBack: 
             val packageInfo = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0) }
             Text(stringResource(R.string.daily_version, packageInfo.versionName.orEmpty()))
             Text(stringResource(R.string.daily_licenses))
+            TextButton(onClick = { showLicense = true }) { Text(stringResource(R.string.daily_view_license)) }
+            TextButton(onClick = {
+                try {
+                    uriHandler.openUri("https://github.com/ytypo123/retort/releases")
+                } catch (_: IllegalArgumentException) {
+                    Toast.makeText(context, R.string.daily_no_browser, Toast.LENGTH_SHORT).show()
+                }
+            }) { Text(stringResource(R.string.daily_release_source)) }
             sizes?.let { (media, cache) ->
                 Text(stringResource(R.string.daily_storage,
                     android.text.format.Formatter.formatShortFileSize(context, media),
@@ -144,6 +160,34 @@ internal fun SettingsScreen(prefs: DrawerPreferences, context: Context, onBack: 
             }
         }
     }
+}
+
+@Composable
+private fun RetortLicenseDialog(context: Context, onClose: () -> Unit) {
+    val license by produceState<Result<String>?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                Result.success(context.assets.open("licenses/retort-GPL-3.0.txt").bufferedReader().use { it.readText() })
+            } catch (error: IOException) {
+                Result.failure(error)
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.daily_view_license)) },
+        text = {
+            val result = license
+            if (result == null) {
+                CircularProgressIndicator()
+            } else {
+                SelectionContainer(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(result.getOrNull() ?: stringResource(R.string.lib_read_error))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.lib_close)) } }
+    )
 }
 
 @Composable
