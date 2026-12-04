@@ -12,8 +12,8 @@ android {
         applicationId = "app.reactiondrawer"
         minSdk = 28
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.5.3"
+        versionCode = 12
+        versionName = "0.5.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val keyPath = providers.environmentVariable("RD_KEYSTORE").orNull
@@ -28,6 +28,14 @@ android {
     buildTypes {
         release {
             if (keyPath != null) signingConfig = signingConfigs.getByName("distribution")
+        }
+    }
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("retortReleaseApks").orNull == "true"
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = true
         }
     }
     buildFeatures { compose = true }

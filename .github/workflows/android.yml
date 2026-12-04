@@ -87,13 +87,23 @@ jobs:
           export RD_KEYSTORE
           trap 'rm -f "$RD_KEYSTORE"' EXIT
           printf '%s' "$RD_KEYSTORE_BASE64" | base64 -d > "$RD_KEYSTORE"
-          ./gradlew assembleRelease
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          ./gradlew assembleRelease -PretortReleaseApks=true
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          release_dir=app/build/outputs/apk/release
+          arm64="$release_dir/app-arm64-v8a-release.apk"
+          universal="$release_dir/app-universal-release.apk"
+          for apk in "$arm64" "$universal"; do
+            "$build_tools/apksigner" verify --print-certs "$apk"
+          done
+          "$build_tools/aapt" dump badging "$arm64" | grep -Fx "native-code: 'arm64-v8a'"
+          "$build_tools/aapt" dump badging "$universal" | grep -Fx "native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'"
           echo "built=true" >> "$GITHUB_OUTPUT"
-      - name: Publish signed release APK
+      - name: Upload signed release APKs
         if: steps.sign.outputs.built == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Retort-release
-          path: app/build/outputs/apk/release/app-release.apk
+          path: |
+            app/build/outputs/apk/release/app-arm64-v8a-release.apk
+            app/build/outputs/apk/release/app-universal-release.apk
           if-no-files-found: error
