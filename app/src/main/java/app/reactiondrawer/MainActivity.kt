@@ -28,6 +28,7 @@ import androidx.core.content.ContextCompat
 import app.reactiondrawer.data.Item
 import app.reactiondrawer.transfer.Transfers
 import app.reactiondrawer.transfer.MediaTransfer
+import app.reactiondrawer.transfer.TransferFormat
 import app.reactiondrawer.ui.DrawerTheme
 import app.reactiondrawer.ui.EditorScreen
 import app.reactiondrawer.ui.ExportScreen
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folderRequest = it }
     private val pickTransfer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::readTransfer) }
     private val saveTransferZip = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { it?.let(model::saveExport) }
+    private val saveTransferMp4 = registerForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { it?.let(model::saveExport) }
     private val saveTransferPng = registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { it?.let(model::saveExport) }
     private val pickBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { restoreRequest = it }
 
@@ -127,7 +129,8 @@ class MainActivity : ComponentActivity() {
         var itemId by rememberSaveable { mutableLongStateOf(0L) }
         var preparingOriginal by remember { mutableStateOf(false) }
         var menu by rememberSaveable { mutableStateOf<String?>(null) }
-        var taggedPngId by rememberSaveable { mutableStateOf<Long?>(null) }
+        var taggedItemId by rememberSaveable { mutableStateOf<Long?>(null) }
+        var taggedFormat by rememberSaveable { mutableStateOf(TransferFormat.PNG) }
         var transferIds by rememberSaveable { mutableStateOf(emptyList<Long>()) }
         var sharingExport by remember { mutableStateOf(false) }
         val saved = rememberSaveableStateHolder()
@@ -174,7 +177,10 @@ class MainActivity : ComponentActivity() {
                         preferences = preferences, onSettings = { page = "settings" },
                         openRemixId = remixResult, onRemixOpened = { remixResult = 0L },
                         onConvert = { itemId = it; page = "share" },
-                        onTransfer = { transferIds = it }, onShareTaggedPng = { taggedPngId = it },
+                        onTransfer = { transferIds = it }, onShareTagged = { id, format ->
+                            taggedFormat = format
+                            taggedItemId = id
+                        },
                         onEdit = { itemId = it; page = "edit" }, onAttach = { launchPicker(false, it) },
                         redirect = model.redirectedItem, indexProgress = model.indexProgress,
                         indexing = model.indexing, onIndex = { model.indexImages(includeExisting = true) })
@@ -266,22 +272,22 @@ class MainActivity : ComponentActivity() {
                 third = R.string.next_folder_import, onThird = { menu = null; pickFolder.launch(null) },
                 fourth = R.string.next_transfer_import, onFourth = {
                     menu = null
-                    pickTransfer.launch(arrayOf("application/zip", "application/x-zip-compressed", "image/png", "application/octet-stream"))
+                    pickTransfer.launch(arrayOf("application/zip", "application/x-zip-compressed", "image/png", "video/mp4", "application/octet-stream"))
                 })
             "backup" -> Choices(R.string.library_backup, R.string.create_backup, R.string.restore_backup,
                 onFirst = { menu = null; createBackup.launch("ReactionDrawer-backup.zip") },
                 onSecond = { menu = null; pickBackup.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                 close = { menu = null })
         }
-        taggedPngId?.let { id ->
-            TransferOptionsDialog(1, canEmbedPng = true, close = { taggedPngId = null }, taggedPngOnly = true) { options, png ->
-                taggedPngId = null
-                model.createTransfer(listOf(id), options, png, shareTaggedPng = true)
+        taggedItemId?.let { id ->
+            TransferOptionsDialog(1, taggedFormat, close = { taggedItemId = null }, shareImmediately = true) { options, format ->
+                taggedItemId = null
+                model.createTransfer(listOf(id), options, format, shareImmediately = true)
             }
         }
-        if (model.pendingTaggedPngShare != null && model.working == null) {
-            LaunchedEffect(model.pendingTaggedPngShare) {
-                val chooser = model.takeTaggedPngShare() ?: return@LaunchedEffect
+        if (model.pendingTaggedShare != null && model.working == null) {
+            LaunchedEffect(model.pendingTaggedShare) {
+                val chooser = model.takeTaggedShare() ?: return@LaunchedEffect
                 try {
                     startActivity(chooser)
                 } catch (_: android.content.ActivityNotFoundException) {
@@ -304,9 +310,9 @@ class MainActivity : ComponentActivity() {
                     transferIds = emptyList()
                     model.message = getString(R.string.next_transfer_choose)
                 }
-                else -> TransferOptionsDialog(ids.size, items.singleOrNull()?.mime == "image/png", { transferIds = emptyList() }) { options, png ->
+                else -> TransferOptionsDialog(ids.size, TransferFormat.embedded(items.singleOrNull()?.mime), { transferIds = emptyList() }) { options, format ->
                     transferIds = emptyList()
-                    model.createTransfer(ids, options, png)
+                    model.createTransfer(ids, options, format)
                 }
             }
         }
@@ -322,7 +328,7 @@ class MainActivity : ComponentActivity() {
                     scope.launch {
                         try {
                             val chooser = withContext(Dispatchers.IO) {
-                                Transfers.share(this@MainActivity, export.itemId, export.file, export.mime, if (export.mime == "image/png") "reaction-tagged.png" else "ReactionDrawer-transfer.zip")
+                                Transfers.share(this@MainActivity, export.itemId, export.file, export.format.mime, export.format.filename)
                             }
                             startActivity(chooser)
                             model.dismissExport()
@@ -337,8 +343,11 @@ class MainActivity : ComponentActivity() {
                 }
             }, onSecond = {
                 if (!sharingExport && model.working == null) {
-                    if (export.mime == "image/png") saveTransferPng.launch("reaction-tagged.png")
-                    else saveTransferZip.launch("ReactionDrawer-transfer.zip")
+                    when (export.format) {
+                        TransferFormat.PNG -> saveTransferPng.launch(export.format.filename)
+                        TransferFormat.MP4 -> saveTransferMp4.launch(export.format.filename)
+                        TransferFormat.ZIP -> saveTransferZip.launch(export.format.filename)
+                    }
                 }
             }, close = { if (!sharingExport && model.working == null) model.dismissExport() })
         }

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.reactiondrawer.transfer.TransferFormat
 import app.reactiondrawer.R
 import app.reactiondrawer.data.Item
 import app.reactiondrawer.media.MediaEditor
@@ -71,7 +72,7 @@ private fun ReadOnlyTags(label: String, tags: List<String>, automatic: Boolean, 
 internal fun LibraryDetail(
     item: Item, suggestions: List<String>, busy: Boolean, onBack: () -> Unit, onShare: () -> Unit,
     onEdit: () -> Unit, onAttach: () -> Unit, onReview: () -> Unit, onParent: (Long) -> Unit,
-    versions: List<Item>, onConvert: () -> Unit, onTransfer: () -> Unit, onShareTaggedPng: () -> Unit,
+    versions: List<Item>, onConvert: () -> Unit, onTransfer: () -> Unit, onShareTagged: (TransferFormat) -> Unit,
     onCollection: () -> Unit, onRemoveMembership: (() -> Unit)?,
     onSuggestions: (() -> Unit)?, onSimilar: (() -> Unit)?,
     onRemove: () -> Unit, onTag: (String, Boolean) -> Unit, onSave: (String, String, Set<String>) -> Unit
@@ -116,9 +117,10 @@ internal fun LibraryDetail(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onShare, shape = MaterialTheme.shapes.small) { Mark(Glyph.Share, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(7.dp)); Text(stringResource(R.string.lib_share)) }
                 if (file != null) {
-                    if (item.mime == "image/png") {
-                        OutlinedButton(onClick = onShareTaggedPng, enabled = !busy, shape = MaterialTheme.shapes.small) {
-                            Text(stringResource(R.string.next_share_tagged_png))
+                    TransferFormat.embedded(item.mime)?.let { format ->
+                        OutlinedButton(onClick = { onShareTagged(format) }, enabled = !busy, shape = MaterialTheme.shapes.small) {
+                            Text(stringResource(if (format == TransferFormat.MP4) R.string.next_share_tagged_mp4
+                                else R.string.next_share_tagged_png))
                         }
                     }
                     OutlinedButton(onClick = onConvert, shape = MaterialTheme.shapes.small) {

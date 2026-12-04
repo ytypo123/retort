@@ -16,7 +16,7 @@
     <string name="next_fps_number">%d fps</string>
     <string name="next_prepare">Prepare clip</string>
     <string name="next_clip_failed">Could not convert this clip. Try a smaller size, a shorter clip, or the original Share action.</string>
-    <string name="next_transfer_import">Import transfer or tagged PNG</string>
+    <string name="next_transfer_import">Import transfer or tagged media</string>
     <string name="next_transfer_export">Export library items</string>
     <string name="next_transfer_choose">Choose images or videos to export. The limit is 200 items.</string>
     <string name="next_transfer_tags">Manual tags</string>
@@ -29,7 +29,7 @@
     <string name="next_transfer_prepare">Prepare export</string>
     <string name="next_transfer_review">Review library import</string>
     <string name="next_transfer_merge_note">Exact matches receive the selected metadata. Existing titles and descriptions are kept.</string>
-    <string name="next_transfer_invalid">Could not open this Retort transfer or tagged PNG.</string>
+    <string name="next_transfer_invalid">Could not open this Retort transfer, tagged PNG, or tagged MP4.</string>
     <string name="next_transfer_create_failed">Could not prepare the export. Try a smaller selection.</string>
     <string name="next_transfer_save_failed">Could not save the export.</string>
     <string name="next_transfer_saved">Export saved</string>
@@ -37,4 +37,8 @@
     <string name="next_transfer_save">Save copy</string>
     <plurals name="next_transfer_count"><item quantity="one">%d media item</item><item quantity="other">%d media items</item></plurals>
     <string name="next_share_tagged_png">Share tagged PNG</string>
+    <string name="next_share_tagged_mp4">Share tagged MP4</string>
+    <string name="next_transfer_embed_mp4">Embed in an MP4 copy</string>
+    <string name="next_transfer_mp4_note">The MP4 keeps its video and audio. Send as a file to help preserve the tags. The file may retain other embedded metadata.</string>
+    <string name="next_mp4_create_failed">Could not create a tagged MP4. Use ZIP export for this video.</string>
 </resources>

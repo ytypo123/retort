@@ -1,13 +1,13 @@
 # Retort
 
-Retort is a free, offline Android library for reaction images, GIFs, videos, and the links you save them from. The dark thumbnail browser keeps search, tag filters, and Inbox review within reach. Each item has its own description, tags, source history, and share history. Version 0.4 uses Kotlin, Jetpack Compose, and a local Room/SQLite database. The application ID is `app.reactiondrawer`.
+Retort is a free, offline Android library for reaction images, GIFs, videos, and the links you save them from. The dark thumbnail browser keeps search, tag filters, and Inbox review within reach. Each item has its own description, tags, source history, and share history. Version 0.5 uses Kotlin, Jetpack Compose, and a local Room/SQLite database. The application ID is `app.reactiondrawer`.
 
 ## Install
 
-Use Android 9 (API 28) or later. Open the signed **Retort-0.4.3.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
+Use Android 9 (API 28) or later. Open the signed **Retort-0.5.0.apk** on your device. If Android prompts you, allow the app opening the APK to install it. You can also install it from a computer.
 
 ```sh
-adb install -r Retort-0.4.3.apk
+adb install -r Retort-0.5.0.apk
 ```
 
 Retort was previously named Reaction Drawer. Install the signed APK over your existing copy to keep your library. The application ID and backup format still support upgrades from Reaction Drawer. Make a library backup before uninstalling or switching between development and release builds. Uninstalling clears the app's private library. English is the default resource language. Simplified Chinese follows the device language and can also be selected in Android 13 or later under per-app language settings.
@@ -48,11 +48,13 @@ Open a GIF or MP4 and choose **Convert & share**. Set the start time, clip lengt
 
 ## Transfer selected media
 
-Open a media item and choose **Export library items**, or long-press gallery tiles and use the share icon on the selection bar. The portable ZIP contains media and a versioned `transfer.json` manifest. For a single PNG, you can also embed the selected metadata in a PNG copy. By default, the export includes manual tags. You can opt in to titles and descriptions, source links and text, or original filenames. Existing EXIF and other metadata embedded by the source file may remain. A messaging app may rewrite a PNG and remove its embedded metadata.
+Open a media item and choose **Export library items**, or long-press gallery tiles and use the share icon on the selection bar. The portable ZIP contains media and a versioned `transfer.json` manifest. For a single PNG or MP4, you can also embed the selected metadata in a copy. By default, the export includes manual tags. You can opt in to titles and descriptions, source links and text, or original filenames. Existing EXIF and other metadata embedded by the source file may remain. A messaging app may rewrite a PNG and remove its embedded metadata.
 
-For a shortcut, open PNG details and tap **Share tagged PNG**. Review the metadata fields, then tap **Choose app**. If the receiving app offers file or document attachments, use that option to keep the PNG intact.
+Open an item's details and tap **Share tagged PNG** or **Share tagged MP4**. Review the metadata fields, then tap **Choose app**. If the receiving app offers file or document attachments, use that option to preserve the original file and tags.
 
-Choose **Save copy** or **Share** in the full export flow, then open **Import → Import transfer or tagged PNG** on the receiving device. A ZIP can also arrive through the Android share sheet. Review the metadata to import and confirm. Files with matching SHA-256 receive the selected tags and optional metadata. The merge preserves existing titles and descriptions, filling in blanks. A transferred remix is imported as an independent media item. Transfers omit relationships, collections, automatic tags, and share history. Use library backup for a complete copy.
+Tagged MP4 adds a Retort metadata box to a playable copy without re-encoding any tracks. Retort removes that box on explicit transfer import so it can match the exact original file hash. Tagged MP4 supports MP4 containers up to 512 MiB with explicit top-level box lengths. Use the ZIP for other video formats or MP4 files that cannot accept an appended box.
+
+Choose **Save copy** or **Share** in the full export flow, then open **Import → Import transfer or tagged media** on the receiving device. A ZIP can also arrive through the Android share sheet. Review the metadata to import and confirm. Files with matching SHA-256 receive the selected tags and optional metadata. The merge preserves existing titles and descriptions, filling in blanks. A transferred remix is imported as an independent media item. Transfers omit relationships, collections, automatic tags, and share history. Use library backup for a complete copy.
 
 A ZIP can contain up to 200 items and 512 MiB of media. The format also caps metadata field lengths and the manifest size. Folder scans include media made visible by the Android document provider and stop at 10,000 files or 3,000 folders. Folder import runs on demand.
 

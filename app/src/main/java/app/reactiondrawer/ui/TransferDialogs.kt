@@ -18,31 +18,44 @@ import androidx.compose.ui.unit.dp
 import app.reactiondrawer.R
 import app.reactiondrawer.transfer.PreparedTransfer
 import app.reactiondrawer.transfer.TransferOptions
+import app.reactiondrawer.transfer.TransferFormat
 
 @Composable
-internal fun TransferOptionsDialog(count: Int, canEmbedPng: Boolean, close: () -> Unit,
-    taggedPngOnly: Boolean = false, create: (TransferOptions, Boolean) -> Unit) {
+internal fun TransferOptionsDialog(count: Int, embedded: TransferFormat?, close: () -> Unit,
+    shareImmediately: Boolean = false, create: (TransferOptions, TransferFormat) -> Unit) {
     var tags by rememberSaveable { mutableStateOf(true) }
     var details by rememberSaveable { mutableStateOf(false) }
     var sources by rememberSaveable { mutableStateOf(false) }
     var names by rememberSaveable { mutableStateOf(false) }
-    var png by rememberSaveable { mutableStateOf(false) }
-    val usePng = taggedPngOnly || png
-    AlertDialog(onDismissRequest = close,
-        title = { Text(stringResource(if (taggedPngOnly) R.string.next_share_tagged_png else R.string.next_transfer_export)) },
+    var embed by rememberSaveable { mutableStateOf(false) }
+    val format = if (shareImmediately || embed) embedded ?: TransferFormat.ZIP else TransferFormat.ZIP
+    val title = when {
+        !shareImmediately -> R.string.next_transfer_export
+        format == TransferFormat.MP4 -> R.string.next_share_tagged_mp4
+        else -> R.string.next_share_tagged_png
+    }
+    val note = when (format) {
+        TransferFormat.MP4 -> R.string.next_transfer_mp4_note
+        TransferFormat.PNG -> R.string.next_transfer_png_note
+        TransferFormat.ZIP -> R.string.next_transfer_zip_note
+    }
+    AlertDialog(onDismissRequest = close, title = { Text(stringResource(title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (!taggedPngOnly) Text(pluralStringResource(R.plurals.next_transfer_count, count, count))
+                if (!shareImmediately) Text(pluralStringResource(R.plurals.next_transfer_count, count, count))
                 TransferToggle(R.string.next_transfer_tags, tags) { tags = it }
                 TransferToggle(R.string.next_transfer_details, details) { details = it }
                 TransferToggle(R.string.next_transfer_sources, sources) { sources = it }
                 TransferToggle(R.string.next_transfer_names, names) { names = it }
-                if (canEmbedPng && !taggedPngOnly) TransferToggle(R.string.next_transfer_embed, png) { png = it }
-                Text(stringResource(if (usePng) R.string.next_transfer_png_note else R.string.next_transfer_zip_note))
+                if (embedded != null && !shareImmediately) {
+                    val label = if (embedded == TransferFormat.MP4) R.string.next_transfer_embed_mp4 else R.string.next_transfer_embed
+                    TransferToggle(label, embed) { embed = it }
+                }
+                Text(stringResource(note))
             }
         },
-        confirmButton = { TextButton(onClick = { create(TransferOptions(tags, details, sources, names), usePng) }) {
-            Text(stringResource(if (taggedPngOnly) R.string.editor_share_action else R.string.next_transfer_prepare))
+        confirmButton = { TextButton(onClick = { create(TransferOptions(tags, details, sources, names), format) }) {
+            Text(stringResource(if (shareImmediately) R.string.editor_share_action else R.string.next_transfer_prepare))
         } },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel_action)) } })
 }

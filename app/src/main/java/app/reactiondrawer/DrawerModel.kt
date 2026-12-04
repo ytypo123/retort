@@ -22,6 +22,7 @@ import app.reactiondrawer.transfer.Transfers
 import app.reactiondrawer.transfer.MediaTransfer
 import app.reactiondrawer.transfer.PreparedTransfer
 import app.reactiondrawer.transfer.TransferOptions
+import app.reactiondrawer.transfer.TransferFormat
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
@@ -32,7 +33,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-internal data class PreparedExport(val file: File, val mime: String, val itemId: Long?)
+internal data class PreparedExport(val file: File, val format: TransferFormat, val itemId: Long?)
 
 class DrawerModel(app: Application) : AndroidViewModel(app) {
     private val context: Application get() = getApplication()
@@ -51,7 +52,7 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
         private set
     internal var preparedExport by mutableStateOf<PreparedExport?>(null)
         private set
-    internal var pendingTaggedPngShare by mutableStateOf<Intent?>(null)
+    internal var pendingTaggedShare by mutableStateOf<Intent?>(null)
         private set
 
     var indexProgress by mutableStateOf<IndexProgress?>(null)
@@ -187,21 +188,21 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
             .filter { it.second > 0 }.joinToString(" · ") { (res, count) -> context.getString(res, count) }
     }
 
-    internal fun createTransfer(ids: List<Long>, options: TransferOptions, png: Boolean, shareTaggedPng: Boolean = false) =
-        work(R.string.preparing, R.string.next_transfer_create_failed, updatesLibrary = false) {
+    internal fun createTransfer(ids: List<Long>, options: TransferOptions, format: TransferFormat, shareImmediately: Boolean = false) =
+        work(R.string.preparing, if (format == TransferFormat.MP4) R.string.next_mp4_create_failed
+        else R.string.next_transfer_create_failed, updatesLibrary = false) {
             val directory = File(context.cacheDir, "transfer-output").apply { mkdirs() }
             val cutoff = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1)
             directory.listFiles()?.filter { it.lastModified() < cutoff }?.forEach(File::delete)
-            val file = File.createTempFile("transfer-", if (png) ".png" else ".zip", directory)
+            val file = File.createTempFile("transfer-", "." + format.filename.substringAfterLast('.'), directory)
             try {
-                file.outputStream().buffered().use { library.writeTransfer(ids, options, png, it) }
-                if (shareTaggedPng) {
-                    check(png)
-                    val chooser = Transfers.share(context, ids.single(), file, "image/png", "reaction-tagged.png")
+                file.outputStream().buffered().use { library.writeTransfer(ids, options, format, it) }
+                if (shareImmediately) {
+                    val chooser = Transfers.share(context, ids.single(), file, format.mime, format.filename)
                     file.delete()
-                    withContext(Dispatchers.Main) { pendingTaggedPngShare = chooser }
+                    withContext(Dispatchers.Main) { pendingTaggedShare = chooser }
                 } else {
-                    val export = PreparedExport(file, if (png) "image/png" else "application/zip", ids.singleOrNull())
+                    val export = PreparedExport(file, format, ids.singleOrNull())
                     withContext(Dispatchers.Main) {
                         preparedExport?.file?.delete()
                         preparedExport = export
@@ -214,7 +215,7 @@ class DrawerModel(app: Application) : AndroidViewModel(app) {
             null
         }
 
-    internal fun takeTaggedPngShare(): Intent? = pendingTaggedPngShare.also { pendingTaggedPngShare = null }
+    internal fun takeTaggedShare(): Intent? = pendingTaggedShare.also { pendingTaggedShare = null }
 
     internal fun dismissExport() {
         preparedExport?.file?.delete()

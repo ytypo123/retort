@@ -18,6 +18,20 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
+internal enum class TransferFormat(val mime: String, val filename: String) {
+    ZIP("application/zip", "ReactionDrawer-transfer.zip"),
+    PNG("image/png", "reaction-tagged.png"),
+    MP4("video/mp4", "retort-tagged.mp4");
+
+    companion object {
+        fun embedded(mime: String?): TransferFormat? = when (mime) {
+            PNG.mime -> PNG
+            MP4.mime -> MP4
+            else -> null
+        }
+    }
+}
+
 internal data class TransferOptions(val tags: Boolean = true, val titleAndDescription: Boolean = false,
     val sources: Boolean = false, val filenames: Boolean = false)
 
@@ -79,6 +93,7 @@ internal object MediaTransfer {
     private const val MANIFEST = "transfer.json"
     private const val FORMAT = "org.reactiondrawer.transfer"
     private const val PNG_FORMAT = "org.reactiondrawer.png-metadata"
+    private const val MP4_FORMAT = "org.retort.mp4-metadata"
     private val digest = Regex("[0-9a-f]{64}")
 
     fun writePng(item: Item, options: TransferOptions, output: OutputStream) {
@@ -87,6 +102,14 @@ internal object MediaTransfer {
         val text = JSONObject().put("format", PNG_FORMAT).put("version", 1).put("metadata", metadata)
             .toString().toByteArray(Charsets.UTF_8)
         requireNotNull(item.file).inputStream().use { PngMetadata.rewrite(it, output, text) }
+    }
+
+    fun writeMp4(item: Item, options: TransferOptions, output: OutputStream) {
+        require(item.mime == TransferFormat.MP4.mime)
+        val metadata = TransferMetadata.from(item).choose(options).json()
+        val text = JSONObject().put("format", MP4_FORMAT).put("version", 1).put("metadata", metadata)
+            .toString().toByteArray(Charsets.UTF_8)
+        Mp4Metadata.write(requireNotNull(item.file), output, text)
     }
 
     fun writeBundle(items: List<Item>, options: TransferOptions, output: OutputStream, cache: File) {
@@ -102,11 +125,15 @@ internal object MediaTransfer {
                 val type = requireNotNull(item.mime)
                 val (hash, prepared) = byOriginal.getOrPut(source.name) {
                     require(digest.matches(source.name))
-                    if (type != "image/png") source.name to source else {
+                    val taggedMp4 = if (type == TransferFormat.MP4.mime) {
+                        Mp4Metadata.inspect(source, requireFileType = false).takeIf { it.metadata != null }
+                    } else null
+                    if (type != TransferFormat.PNG.mime && taggedMp4 == null) source.name to source else {
                         val clean = File(staging, source.name)
                         val sha = MessageDigest.getInstance("SHA-256")
                         DigestOutputStream(clean.outputStream().buffered(), sha).use { target ->
-                            source.inputStream().use { PngMetadata.rewrite(it, target) }
+                            if (taggedMp4 != null) Mp4Metadata.copyOriginal(source, target, taggedMp4.originalBytes)
+                            else source.inputStream().use { PngMetadata.rewrite(it, target) }
                         }
                         sha.digest().joinToString("") { "%02x".format(it) } to clean
                     }
@@ -152,11 +179,23 @@ internal object MediaTransfer {
                 require(detectMediaType(file) == "image/png")
                 val hash = file.inputStream().use { copyAndHash(it, DiscardBytes) }
                 listOf(TransferItem(hash, "image/png", file, TransferMetadata.read(json.getJSONObject("metadata"))))
-            } else {
-                require(prefix[0].toInt() == 'P'.code && prefix[1].toInt() == 'K'.code)
+            } else if (prefix[0].toInt() == 'P'.code && prefix[1].toInt() == 'K'.code) {
                 val file = File(staging, "incoming.zip")
                 file.outputStream().buffered().use { copyBounded(stream, it, MAX_BYTES + 4_194_304) }
                 readZip(file, staging).also { file.delete() }
+            } else {
+                val file = File(staging, "untagged.mp4")
+                file.outputStream().buffered().use { copyBounded(stream, it, Mp4Metadata.MAX_TAGGED_FILE) }
+                val container = Mp4Metadata.inspect(file)
+                require(container.originalBytes <= Mp4Metadata.MAX_FILE)
+                val text = container.metadata ?: throw IOException("MP4 has no Retort metadata")
+                val json = JSONObject(text.toString(Charsets.UTF_8))
+                require(json.getString("format") == MP4_FORMAT && json.getInt("version") == 1)
+                val metadata = TransferMetadata.read(json.getJSONObject("metadata"))
+                java.io.RandomAccessFile(file, "rw").use { it.setLength(container.originalBytes) }
+                require(detectMediaType(file) == TransferFormat.MP4.mime)
+                val hash = file.inputStream().use { copyAndHash(it, DiscardBytes) }
+                listOf(TransferItem(hash, TransferFormat.MP4.mime, file, metadata))
             }
             return PreparedTransfer(items, staging)
         } catch (failure: Exception) {

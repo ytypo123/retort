@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import app.reactiondrawer.transfer.MediaTransfer
 import app.reactiondrawer.transfer.PreparedTransfer
 import app.reactiondrawer.transfer.TransferOptions
+import app.reactiondrawer.transfer.TransferFormat
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -368,11 +369,14 @@ class Library internal constructor(
         }
     }
 
-    internal fun writeTransfer(ids: List<Long>, options: TransferOptions, png: Boolean, output: OutputStream) =
+    internal fun writeTransfer(ids: List<Long>, options: TransferOptions, format: TransferFormat, output: OutputStream) =
         synchronized(lock) {
             val items = ids.distinct().map { requireNotNull(get(it)) }
-            if (png) MediaTransfer.writePng(items.single(), options, output)
-            else MediaTransfer.writeBundle(items, options, output, context.cacheDir)
+            when (format) {
+                TransferFormat.PNG -> MediaTransfer.writePng(items.single(), options, output)
+                TransferFormat.MP4 -> MediaTransfer.writeMp4(items.single(), options, output)
+                TransferFormat.ZIP -> MediaTransfer.writeBundle(items, options, output, context.cacheDir)
+            }
         }
 
     internal fun importTransfer(transfer: PreparedTransfer, options: TransferOptions): Pair<Int, Int> = synchronized(lock) {

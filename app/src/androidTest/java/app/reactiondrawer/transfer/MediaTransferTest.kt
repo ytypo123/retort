@@ -1,6 +1,8 @@
 package app.reactiondrawer.transfer
 
 import android.net.Uri
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -89,7 +92,7 @@ class MediaTransferTest {
         assertTrue(imported.filenames.isEmpty())
         assertEquals(requireNotNull(sender.get(id)).file?.name, imported.file?.name)
         val reexport = ByteArrayOutputStream()
-        recipient.writeTransfer(listOf(imported.id), TransferOptions(), true, reexport)
+        recipient.writeTransfer(listOf(imported.id), TransferOptions(), TransferFormat.PNG, reexport)
         MediaTransfer.prepare(reexport.toByteArray().inputStream(), scratch).use { prepared ->
             assertArrayEquals(png.readBytes(), prepared.items.single().file.readBytes())
             assertEquals("", prepared.items.single().metadata.description)
@@ -120,7 +123,74 @@ class MediaTransferTest {
         assertEquals(0, recipient.searchPage().total)
     }
 
+    @Test fun taggedMp4PreservesVideoAudioAndDeduplicatesByTheOriginalHash() {
+        val mp4 = videoFixture()
+        val videoId = sender.importImageResult(Uri.fromFile(mp4), Source(url = "https://example.org/private")).id
+        sender.update(videoId, "Video", "Private video description", setOf("reaction:video"))
+        val recipientId = recipient.importImageResult(Uri.fromFile(mp4), Source()).id
+        val tagged = File(scratch, "tagged.mp4")
+        tagged.outputStream().use {
+            sender.writeTransfer(listOf(videoId), TransferOptions(), TransferFormat.MP4, it)
+        }
+        assertTrue(tagged.length() > mp4.length())
+        assertArrayEquals(mp4.readBytes(), tagged.readBytes().copyOf(mp4.length().toInt()))
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(tagged.path)
+            val mimeTypes = (0 until extractor.trackCount).map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) }
+            assertTrue(mimeTypes.any { it?.startsWith("video/") == true })
+            assertTrue(mimeTypes.any { it?.startsWith("audio/") == true })
+        } finally { extractor.release() }
+
+        tagged.inputStream().use { input ->
+            MediaTransfer.prepare(input, scratch).use { prepared ->
+                val entry = prepared.items.single()
+                assertArrayEquals(mp4.readBytes(), entry.file.readBytes())
+                assertEquals(requireNotNull(sender.get(videoId)?.file).name, entry.hash)
+                assertEquals(listOf("reaction:video"), entry.metadata.tags)
+                assertEquals("", entry.metadata.description)
+                assertTrue(entry.metadata.sources.isEmpty())
+                assertTrue(entry.metadata.filenames.isEmpty())
+                assertEquals(0 to 1, recipient.importTransfer(prepared, TransferOptions()))
+            }
+        }
+        assertEquals(listOf("reaction:video"), requireNotNull(recipient.get(recipientId)).tags)
+    }
+
+    @Test fun bundleRemovesEmbeddedMp4DataAndTaggedImportRejectsBrokenBoxes() {
+        val mp4 = videoFixture()
+        val videoId = sender.importImageResult(Uri.fromFile(mp4), Source()).id
+        sender.update(videoId, "Video", "Do not include", setOf("private"))
+        val tagged = File(scratch, "tagged.mp4")
+        tagged.outputStream().use {
+            sender.writeTransfer(listOf(videoId), TransferOptions(titleAndDescription = true), TransferFormat.MP4, it)
+        }
+        val rawId = sender.importImageResult(Uri.fromFile(tagged), Source()).id
+        val archive = ByteArrayOutputStream().also {
+            sender.writeTransfer(listOf(rawId), TransferOptions(tags = false), TransferFormat.ZIP, it)
+        }
+        MediaTransfer.prepare(archive.toByteArray().inputStream(), scratch).use { prepared ->
+            val entry = prepared.items.single()
+            assertArrayEquals(mp4.readBytes(), entry.file.readBytes())
+            assertTrue(entry.metadata.tags.isEmpty())
+            assertEquals("", entry.metadata.description)
+        }
+        assertThrows(IOException::class.java) {
+            mp4.inputStream().use { MediaTransfer.prepare(it, scratch).close() }
+        }
+        val truncated = tagged.readBytes().dropLast(1).toByteArray()
+        assertThrows(IllegalArgumentException::class.java) {
+            MediaTransfer.prepare(truncated.inputStream(), scratch).close()
+        }
+    }
+
+    private fun videoFixture(): File = File(scratch, "audio.mp4").also { file ->
+        instrumentation.context.assets.open("verification/video-with-tone.mp4").use { input ->
+            file.outputStream().use { input.copyTo(it) }
+        }
+    }
+
     private fun write(options: TransferOptions, png: Boolean = false): ByteArray = ByteArrayOutputStream().also {
-        sender.writeTransfer(listOf(id), options, png, it)
+        sender.writeTransfer(listOf(id), options, if (png) TransferFormat.PNG else TransferFormat.ZIP, it)
     }.toByteArray()
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.reactiondrawer.transfer.TransferFormat
 import app.reactiondrawer.R
 import app.reactiondrawer.data.Item
 import app.reactiondrawer.data.Library
@@ -58,7 +59,7 @@ internal fun LibraryScreen(
     redirect: Pair<Long, Long>? = null, indexProgress: IndexProgress? = null,
     indexing: Boolean = false, onIndex: () -> Unit = {},
     preferences: DrawerPreferences, onSettings: () -> Unit, onConvert: (Long) -> Unit, onTransfer: (List<Long>) -> Unit,
-    onShareTaggedPng: (Long) -> Unit,
+    onShareTagged: (Long, TransferFormat) -> Unit,
     openRemixId: Long = 0L, onRemixOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -288,7 +289,7 @@ internal fun LibraryScreen(
                             onReview = { mutate(R.string.lib_reviewed) { store.review(setOf(current.id)) } },
                             versions = versions, onParent = { id -> history = history + id },
                             onConvert = { onConvert(current.id) }, onTransfer = { onTransfer(listOf(current.id)) },
-                            onShareTaggedPng = { onShareTaggedPng(current.id) },
+                            onShareTagged = { onShareTagged(current.id, it) },
                             onCollection = { chooseCollection(listOf(current.id)) },
                             onRemoveMembership = activeCollection?.takeIf { it.search == null }?.let { collection ->
                                 { mutate(R.string.org_members_removed, after = { history = emptyList() }) {
