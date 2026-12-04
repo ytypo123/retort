@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.reactiondrawer.R
 import app.reactiondrawer.data.DrawerCollection
@@ -29,17 +31,17 @@ internal fun LibraryViewPicker(
 ) {
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(stringResource(R.string.org_library_views)) },
+        title = { Text(stringResource(R.string.org_library_views), Modifier.semantics { heading() }) },
         text = {
             LazyColumn(Modifier.heightIn(max = 380.dp).selectableGroup()) {
-                item {
-                    Text(stringResource(R.string.org_saved_views_help), Modifier.padding(bottom = 12.dp),
-                        style = MaterialTheme.typography.bodySmall)
-                }
                 item { ViewChoice(stringResource(R.string.org_all_media_view), allSelected, onAll) }
                 item { ViewChoice(stringResource(R.string.org_example_view), exampleSelected, onExample) }
                 items(saved, key = { it.id }) { collection ->
                     ViewChoice(collection.name, currentCollectionId == collection.id) { onSaved(collection) }
+                }
+                item {
+                    Text(stringResource(R.string.org_saved_views_help), Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
