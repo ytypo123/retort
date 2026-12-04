@@ -23,11 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -146,6 +149,7 @@ fun EditorScreen(
     val recipe = remember(encoded) { runCatching { EditRecipe.fromJson(encoded) }.getOrNull() }
     var captionMode by rememberSaveable { mutableStateOf(false) }
     var showPreview by rememberSaveable { mutableStateOf(false) }
+    var adjustingCrop by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }
     var loadError by remember(original) { mutableStateOf(false) }
@@ -188,7 +192,7 @@ fun EditorScreen(
             val metadata = sourceInfo?.let { stringResource(R.string.editor_source_info, originalMime, it.width, it.height) }
             val source = base
             if (!captionMode && !showPreview && recipe != null && source != null) {
-                CropHandles(source, recipe, !saving, ::change)
+                CropHandles(source, recipe, !saving, onAdjust = { adjustingCrop = true }, onChange = ::change)
                 metadata?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
             } else {
                 EditorPreview(preview, stringResource(R.string.editor_source_preview),
@@ -232,6 +236,11 @@ fun EditorScreen(
                         }
                     }
                     Text(stringResource(R.string.daily_crop_hint), style = MaterialTheme.typography.bodySmall)
+                    if (!showPreview) {
+                        TextButton(onClick = { adjustingCrop = true }, enabled = !saving) {
+                            Text(stringResource(R.string.editor_adjust_crop))
+                        }
+                    }
                 }
             }
             if (saveError) Text(stringResource(R.string.editor_save_error), color = MaterialTheme.colorScheme.error)
@@ -258,6 +267,12 @@ fun EditorScreen(
             }
         }
     }
+    if (adjustingCrop && recipe != null) {
+        CropAdjustments(recipe, onDismiss = { adjustingCrop = false }, onApply = {
+            change(it)
+            adjustingCrop = false
+        })
+    }
 }
 
 private fun centeredCrop(recipe: EditRecipe, base: Bitmap, aspect: Float): EditRecipe {
@@ -274,24 +289,32 @@ private data class CropFrame(val origin: Offset, val size: Size) {
     fun point(x: Float, y: Float) = origin + Offset(x * size.width, y * size.height)
 }
 
-private fun cropFrame(canvas: Size, image: Bitmap): CropFrame {
-    val scale = minOf(canvas.width / image.width, canvas.height / image.height)
+private fun cropFrame(canvas: Size, image: Bitmap, gutter: Float): CropFrame {
+    val scale = minOf((canvas.width - 2 * gutter).coerceAtLeast(0f) / image.width,
+        (canvas.height - 2 * gutter).coerceAtLeast(0f) / image.height)
     val imageSize = Size(image.width * scale, image.height * scale)
     return CropFrame(Offset((canvas.width - imageSize.width) / 2, (canvas.height - imageSize.height) / 2), imageSize)
 }
 
 @Composable
-private fun CropHandles(image: Bitmap, recipe: EditRecipe, enabled: Boolean, onChange: (EditRecipe) -> Unit) {
+private fun CropHandles(image: Bitmap, recipe: EditRecipe, enabled: Boolean, onAdjust: () -> Unit,
+    onChange: (EditRecipe) -> Unit) {
     val current by rememberUpdatedState(recipe)
     val update by rememberUpdatedState(onChange)
     val accent = MaterialTheme.colorScheme.primary
     val caption = stringResource(R.string.daily_crop_hint)
+    val adjust = stringResource(R.string.editor_adjust_crop)
+    val gutter = 12.dp
     Box(Modifier.fillMaxWidth().height(290.dp).background(MaterialTheme.colorScheme.surfaceContainerLowest)
-        .semantics { contentDescription = caption }) {
-        Image(image.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        .semantics {
+            contentDescription = caption
+            if (enabled) customActions = listOf(CustomAccessibilityAction(adjust) { onAdjust(); true })
+        }) {
+        Image(image.asImageBitmap(), null, Modifier.fillMaxSize().padding(gutter), contentScale = ContentScale.Fit)
         Canvas(Modifier.matchParentSize().pointerInput(image, enabled) {
             if (!enabled) return@pointerInput
-            val frame = cropFrame(Size(size.width.toFloat(), size.height.toFloat()), image)
+            val frame = cropFrame(Size(size.width.toFloat(), size.height.toFloat()), image, gutter.toPx())
+            if (frame.size.isEmpty()) return@pointerInput
             var handle = -1
             var working = current
             detectDragGestures(onDragStart = { start ->
@@ -300,8 +323,11 @@ private fun CropHandles(image: Bitmap, recipe: EditRecipe, enabled: Boolean, onC
                     frame.point(working.left, working.bottom), frame.point(working.right, working.bottom))
                 val nearest = corners.indices.minBy { (corners[it] - start).getDistance() }
                 val inside = start.x in corners.first().x..corners.last().x && start.y in corners.first().y..corners.last().y
+                // Leave room to move a small crop from its center.
+                val reach = if (inside) minOf(36.dp.toPx(),
+                    (corners.last() - corners.first()).let { minOf(it.x, it.y) } / 3f) else 36.dp.toPx()
                 handle = when {
-                    (corners[nearest] - start).getDistance() <= 36.dp.toPx() -> nearest
+                    (corners[nearest] - start).getDistance() <= reach -> nearest
                     inside -> 4
                     else -> -1
                 }
@@ -311,35 +337,87 @@ private fun CropHandles(image: Bitmap, recipe: EditRecipe, enabled: Boolean, onC
                 val dx = drag.x / frame.size.width
                 val dy = drag.y / frame.size.height
                 val r = working
-                val minimum = .01f
                 working = if (handle == 4) {
                     val shiftX = dx.coerceIn(-r.left, 1f - r.right)
                     val shiftY = dy.coerceIn(-r.top, 1f - r.bottom)
                     r.copy(left = r.left + shiftX, right = r.right + shiftX, top = r.top + shiftY, bottom = r.bottom + shiftY)
                 } else {
-                    val left = if (handle % 2 == 0) (r.left + dx).coerceIn(0f, maxOf(0f, r.right - minimum)) else r.left
-                    val right = if (handle % 2 == 1) (r.right + dx).coerceIn(minOf(1f, r.left + minimum), 1f) else r.right
-                    val top = if (handle < 2) (r.top + dy).coerceIn(0f, maxOf(0f, r.bottom - minimum)) else r.top
-                    val bottom = if (handle >= 2) (r.bottom + dy).coerceIn(minOf(1f, r.top + minimum), 1f) else r.bottom
-                    r.copy(left = left, right = right, top = top, bottom = bottom)
+                    val x = if (handle % 2 == 0) CropEdge.Left else CropEdge.Right
+                    val y = if (handle < 2) CropEdge.Top else CropEdge.Bottom
+                    r.withCropEdge(x, x.value(r) + dx).withCropEdge(y, y.value(r) + dy)
                 }
                 update(working)
             }
         }) {
-            val frame = cropFrame(size, image)
+            val frame = cropFrame(size, image, gutter.toPx())
+            if (frame.size.isEmpty()) return@Canvas
             val topLeft = frame.point(recipe.left, recipe.top)
             val bottomRight = frame.point(recipe.right, recipe.bottom)
             val right = frame.origin.x + frame.size.width
             val bottom = frame.origin.y + frame.size.height
-            val mask = androidx.compose.ui.graphics.Color.Black.copy(alpha = .56f)
+            val mask = Color.Black.copy(alpha = .56f)
             drawRect(mask, frame.origin, Size(frame.size.width, topLeft.y - frame.origin.y))
             drawRect(mask, Offset(frame.origin.x, bottomRight.y), Size(frame.size.width, bottom - bottomRight.y))
             drawRect(mask, Offset(frame.origin.x, topLeft.y), Size(topLeft.x - frame.origin.x, bottomRight.y - topLeft.y))
             drawRect(mask, Offset(bottomRight.x, topLeft.y), Size(right - bottomRight.x, bottomRight.y - topLeft.y))
-            drawRect(accent, topLeft, Size(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y), style = Stroke(2.dp.toPx()))
+            val cropSize = Size(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
+            drawRect(Color.Black, topLeft, cropSize, style = Stroke(4.dp.toPx()))
+            drawRect(accent, topLeft, cropSize, style = Stroke(2.dp.toPx()))
             for (point in listOf(topLeft, bottomRight, Offset(topLeft.x, bottomRight.y), Offset(bottomRight.x, topLeft.y))) {
-                drawCircle(accent, 7.dp.toPx(), point)
+                drawCircle(Color.Black, 9.dp.toPx(), point)
+                drawCircle(accent, 6.5.dp.toPx(), point, style = Stroke(2.5.dp.toPx()))
             }
         }
     }
+}
+
+internal enum class CropEdge(val label: Int) {
+    Left(R.string.editor_crop_left), Top(R.string.editor_crop_top),
+    Right(R.string.editor_crop_right), Bottom(R.string.editor_crop_bottom);
+
+    fun value(recipe: EditRecipe): Float = when (this) {
+        Left -> recipe.left
+        Top -> recipe.top
+        Right -> recipe.right
+        Bottom -> recipe.bottom
+    }
+
+    fun range(recipe: EditRecipe): ClosedFloatingPointRange<Float> = when (this) {
+        Left -> 0f..(recipe.right - .01f).coerceAtLeast(0f)
+        Top -> 0f..(recipe.bottom - .01f).coerceAtLeast(0f)
+        Right -> (recipe.left + .01f).coerceAtMost(1f)..1f
+        Bottom -> (recipe.top + .01f).coerceAtMost(1f)..1f
+    }
+}
+
+internal fun EditRecipe.withCropEdge(edge: CropEdge, value: Float): EditRecipe {
+    val bounded = value.coerceIn(edge.range(this))
+    return when (edge) {
+        CropEdge.Left -> copy(left = bounded)
+        CropEdge.Top -> copy(top = bounded)
+        CropEdge.Right -> copy(right = bounded)
+        CropEdge.Bottom -> copy(bottom = bounded)
+    }
+}
+
+@Composable
+private fun CropAdjustments(initial: EditRecipe, onDismiss: () -> Unit, onApply: (EditRecipe) -> Unit) {
+    var encoded by rememberSaveable { mutableStateOf(initial.toJson()) }
+    val crop = remember(encoded) { EditRecipe.fromJson(encoded) }
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.editor_adjust_crop)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                for (edge in CropEdge.entries) {
+                    val label = stringResource(edge.label)
+                    val value = edge.value(crop)
+                    val range = edge.range(crop)
+                    Text(stringResource(R.string.editor_crop_percent, label, (value * 100).roundToInt()))
+                    Slider(value, { encoded = crop.withCropEdge(edge, it).toJson() },
+                        enabled = range.start < range.endInclusive, valueRange = range,
+                        modifier = Modifier.semantics { contentDescription = label })
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.lib_cancel)) } },
+        confirmButton = { TextButton(onClick = { onApply(crop) }) { Text(stringResource(R.string.lib_apply)) } })
 }
