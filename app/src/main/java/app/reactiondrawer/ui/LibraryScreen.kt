@@ -232,6 +232,14 @@ internal fun LibraryScreen(
 
     val filtered = query.isNotBlank() || include.isNotEmpty() || exclude.isNotEmpty() || domain != TagDomain.BOTH || !imageText
     val hasOptions = sort != Sort.ADDED || include.isNotEmpty() || exclude.isNotEmpty() || domain != TagDomain.BOTH || !imageText
+    val inLibrary = !inbox && !duplicates && !collectionTab
+    val allMediaSelected = inLibrary && !exampleView && collectionId == null
+    val libraryViewName = when {
+        allMediaSelected -> stringResource(R.string.org_all_media_view)
+        exampleView -> stringResource(R.string.org_example_view)
+        inLibrary -> activeCollection?.name
+        else -> null
+    }
     val drawer = rememberDrawerState(DrawerValue.Closed) { value ->
         if (value == DrawerValue.Closed) navigation = false
         true
@@ -239,7 +247,7 @@ internal fun LibraryScreen(
     LaunchedEffect(navigation) { if (navigation) drawer.open() else drawer.close() }
     BackHandler(enabled = navigation) { navigation = false }
     ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = navigation, drawerContent = {
-        DrawerMenu({ navigation = false }, ::navigate,
+        DrawerMenu(libraryViewName, { navigation = false }, ::navigate,
             onLibraryViews = { navigation = false; libraryViews = true },
             onSettings = { navigation = false; onSettings() }, onBackup = { navigation = false; onBackup() })
     }) {
@@ -492,7 +500,7 @@ internal fun LibraryScreen(
         saved = collections.filter { it.search != null },
         currentCollectionId = collectionId,
         exampleSelected = exampleView,
-        allSelected = !inbox && !duplicates && !collectionTab && !exampleView && collectionId == null,
+        allSelected = allMediaSelected,
         close = { libraryViews = false },
         onAll = { openLibraryView() },
         onExample = { openLibraryView(examples = true) },

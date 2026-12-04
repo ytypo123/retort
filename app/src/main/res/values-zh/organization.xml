@@ -38,5 +38,5 @@
     <string name="org_example_view">示例</string>
     <string name="org_empty_example">暂无示例媒体</string>
     <string name="org_empty_example_help">导入测试图库或添加 %s 标签，即可在这里查看相应媒体。</string>
-    <string name="org_saved_views_help">将搜索保存为收藏集，即可添加其他视图。</string>
+    <string name="org_saved_views_help">要添加视图，请在“全部媒体”中搜索，然后选择“更多选项 → 将搜索保存为收藏集”。</string>
 </resources>
