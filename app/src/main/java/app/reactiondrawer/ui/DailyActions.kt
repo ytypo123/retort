@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.reactiondrawer.R
 import app.reactiondrawer.data.Item
@@ -46,13 +47,19 @@ internal fun Modifier.galleryPinch(preferences: DrawerPreferences): Modifier = p
 }
 
 @Composable
-internal fun DrawerMenu(onDismiss: () -> Unit, onNavigate: (DrawerDestination) -> Unit, onLibraryViews: () -> Unit,
+internal fun DrawerMenu(libraryView: String?, onDismiss: () -> Unit, onNavigate: (DrawerDestination) -> Unit, onLibraryViews: () -> Unit,
     onSettings: () -> Unit, onBackup: () -> Unit) {
     ModalDrawerSheet {
         Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+                    libraryView?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 IconButton(onClick = onDismiss) { Mark(Glyph.Close, stringResource(R.string.lib_close)) }
             }
             HorizontalDivider()

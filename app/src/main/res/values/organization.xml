@@ -38,5 +38,5 @@
     <string name="org_example_view">Example</string>
     <string name="org_empty_example">No example media yet</string>
     <string name="org_empty_example_help">Import the test library or tag items %s to show them here.</string>
-    <string name="org_saved_views_help">Save a search as a collection to add another view.</string>
+    <string name="org_saved_views_help">To add a view, search in All media and choose More options → Save search as collection.</string>
 </resources>

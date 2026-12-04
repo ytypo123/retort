@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -30,15 +31,15 @@ internal fun LibraryViewPicker(
         onDismissRequest = close,
         title = { Text(stringResource(R.string.org_library_views)) },
         text = {
-            LazyColumn(Modifier.heightIn(max = 380.dp)) {
+            LazyColumn(Modifier.heightIn(max = 380.dp).selectableGroup()) {
+                item {
+                    Text(stringResource(R.string.org_saved_views_help), Modifier.padding(bottom = 12.dp),
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 item { ViewChoice(stringResource(R.string.org_all_media_view), allSelected, onAll) }
                 item { ViewChoice(stringResource(R.string.org_example_view), exampleSelected, onExample) }
                 items(saved, key = { it.id }) { collection ->
                     ViewChoice(collection.name, currentCollectionId == collection.id) { onSaved(collection) }
-                }
-                if (saved.isEmpty()) item {
-                    Text(stringResource(R.string.org_saved_views_help), Modifier.padding(top = 12.dp),
-                        style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
