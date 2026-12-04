@@ -2,8 +2,14 @@ name: Build and test Retort
 
 on:
   push:
+    branches: ['**']
+    tags: ['**']
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: retort-android-${{ github.event_name }}-${{ github.ref_type == 'branch' && github.event_name != 'workflow_dispatch' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -43,7 +49,7 @@ jobs:
           "$sdk_tools/sdkmanager" --sdk_root="$sdk_root" --licenses < <(yes)
           "$sdk_tools/sdkmanager" --sdk_root="$sdk_root" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build, lint and test
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - name: Publish installable development APK
         uses: actions/upload-artifact@v4
         with:
@@ -51,11 +57,13 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Enable emulator acceleration
+        if: github.event_name != 'push' || github.ref_type == 'tag'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run device tests
+        if: github.event_name != 'push' || github.ref_type == 'tag'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 28
